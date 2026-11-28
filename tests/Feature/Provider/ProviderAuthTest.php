@@ -16,8 +16,7 @@ class ProviderAuthTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Schema::dropIfExists('drivers');
-        Schema::dropIfExists('users');
+        $this->dropTables();
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('merchant_id')->nullable();
@@ -45,6 +44,26 @@ class ProviderAuthTest extends TestCase
             $table->timestamps();
         });
         RateLimiter::clear('provider-login-account:ok@example.com');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->dropTables();
+        parent::tearDown();
+    }
+
+    private function dropTables(): void
+    {
+        $tables = ['users', 'drivers', 'bookings', 'provider_job_status_histories'];
+        foreach ($tables as $table) {
+            if (Schema::getConnection()->getDriverName() === 'pgsql') {
+                \Illuminate\Support\Facades\DB::statement("DROP TABLE IF EXISTS {$table} CASCADE");
+            } else {
+                Schema::disableForeignKeyConstraints();
+                Schema::dropIfExists($table);
+                Schema::enableForeignKeyConstraints();
+            }
+        }
     }
 
     private function makeDriver(array $attrs = []): Driver
