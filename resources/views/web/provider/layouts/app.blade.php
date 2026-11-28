@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Provider' }} — {{ config('app.name', 'Fixcycle') }}</title>
+    <title>{{ $title ?? 'Provider' }} â€” {{ config('app.name', 'Fixcycle') }}</title>
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -23,6 +23,7 @@
             </div>
             <nav class="flex-1 px-3 py-4 space-y-1">
                 <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>
+                <a href="{{ route('provider.onboarding.index') }}" class="nav-item {{ request()->routeIs('provider.onboarding.*') ? 'nav-item-active' : '' }}">Onboarding</a>
             </nav>
             <div class="p-4 border-t border-slate-200 dark:border-slate-700">
                 <form method="POST" action="{{ route('provider.logout') }}">
@@ -46,3 +47,4 @@
     </div>
 </body>
 </html>
+
