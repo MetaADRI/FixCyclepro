@@ -1,4 +1,4 @@
-﻿@extends('web.provider.layouts.app')
+@extends('web.provider.layouts.app')
 @section('content')
 @php
     $labels = [

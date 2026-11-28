@@ -1,4 +1,4 @@
-﻿@extends('web.provider.layouts.app')
+@extends('web.provider.layouts.app')
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6">
     @if (session('status'))
