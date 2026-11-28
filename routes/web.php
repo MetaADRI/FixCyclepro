@@ -48,7 +48,7 @@ Route::get('paymentcomplate', function () {
     return 'done';
 })->name("paymentcomplate");
 
-/* Maintenance (cache/queue control) is done via artisan ΓÇö see README "Maintenance" */
+/* Maintenance (cache/queue control) is done via artisan - see README "Maintenance" */
 
 Route::get('/health', function () {
     return response('OK', 200);
@@ -1523,10 +1523,10 @@ Route::prefix('merchant/admin')->group(function () {
     });
 });
 /* ===========================================================
-   PHASE 3 ∩┐╜ CUSTOMER-FACING PWA
+   PHASE 3 - CUSTOMER-FACING PWA
    Heavy lifting is done client-side against the existing
    /api/user/* endpoints (Passport bearer token, requested_from=web).
-   Pages are thin shells that reuse the same API controllers ∩┐╜ no
+   Pages are thin shells that reuse the same API controllers - no
    business logic is forked here.
    =========================================================== */
 
