@@ -21,6 +21,7 @@ class Kernel extends HttpKernel
         \Illuminate\Http\Middleware\HandleCors::class,
         \Illuminate\Foundation\Http\Middleware\CheckForMaintenanceMode::class,
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
+        \App\Http\Middleware\SetProviderSessionCookie::class,
         \Illuminate\Session\Middleware\StartSession::class,
         \Illuminate\View\Middleware\ShareErrorsFromSession::class,
         \App\Http\Middleware\TrimStrings::class,
@@ -87,5 +88,7 @@ class Kernel extends HttpKernel
         'limit_api' => \App\Http\Middleware\IpRateLimitMiddleware::class,
         'client'=> CheckClientCredentials::class,
         'handyman-store-config' => \App\Http\Middleware\HandymanStoreConfig::class,
+        'provider.auth' => \App\Http\Middleware\EnsureProviderAuthenticated::class,
     ];
 }
+

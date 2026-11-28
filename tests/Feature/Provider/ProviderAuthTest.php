@@ -1,0 +1,173 @@
+<?php
+
+namespace Tests\Feature\Provider;
+
+use App\Models\Driver;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class ProviderAuthTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::dropIfExists('drivers');
+        Schema::dropIfExists('users');
+        Schema::create('users', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('merchant_id')->nullable();
+            $table->unsignedInteger('user_merchant_id')->nullable();
+            $table->unsignedInteger('merchant_driver_id')->nullable();
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->string('email')->nullable();
+            $table->string('password')->nullable();
+            $table->rememberToken();
+            $table->timestamps();
+        });
+        Schema::create('drivers', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('merchant_id')->nullable();
+            $table->unsignedInteger('merchant_driver_id')->nullable();
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->string('email')->nullable();
+            $table->string('phoneNumber')->nullable();
+            $table->string('password')->nullable();
+            $table->tinyInteger('driver_admin_status')->default(1);
+            $table->tinyInteger('driver_delete')->nullable();
+            $table->rememberToken();
+            $table->timestamps();
+        });
+        RateLimiter::clear('provider-login-account:ok@example.com');
+    }
+
+    private function makeDriver(array $attrs = []): Driver
+    {
+        $driver = new Driver();
+        $driver->merchant_id = 1;
+        $driver->first_name = 'Prov';
+        $driver->email = $attrs['email'] ?? 'provider@example.com';
+        $driver->phoneNumber = $attrs['phoneNumber'] ?? '+260970000001';
+        $driver->password = Hash::make($attrs['password'] ?? 'Password123!');
+        $driver->driver_admin_status = $attrs['driver_admin_status'] ?? 1;
+        $driver->driver_delete = $attrs['driver_delete'] ?? null;
+        $driver->save();
+        return $driver;
+    }
+
+    public function test_guest_is_redirected_from_provider_dashboard(): void
+    {
+        $response = $this->get(route('provider.dashboard'));
+        $response->assertRedirect(route('provider.login'));
+    }
+
+    public function test_customer_session_cannot_access_provider_dashboard(): void
+    {
+        $user = new User();
+        $user->merchant_id = 1;
+        $user->first_name = 'Cust';
+        $user->email = 'cust@example.com';
+        $user->password = Hash::make('Password123!');
+        $user->save();
+
+        $response = $this->actingAs($user, 'web')->get(route('provider.dashboard'));
+        $response->assertRedirect(route('provider.login'));
+    }
+
+    public function test_blocked_driver_cannot_login_and_gets_generic_error(): void
+    {
+        $this->makeDriver(['email' => 'blocked@example.com', 'driver_admin_status' => 2]);
+        $response = $this->from(route('provider.login'))->post(route('provider.login.submit'), [
+            'login' => 'blocked@example.com',
+            'password' => 'Password123!',
+        ]);
+        $response->assertRedirect(route('provider.login'));
+        $response->assertSessionHasErrors(['login' => 'Unable to sign in with those credentials.']);
+        $this->assertGuest('provider');
+    }
+
+    public function test_provider_can_login_with_password_and_logout(): void
+    {
+        $driver = $this->makeDriver(['email' => 'ok@example.com']);
+        $response = $this->post(route('provider.login.submit'), [
+            'login' => 'ok@example.com',
+            'password' => 'Password123!',
+        ]);
+        $response->assertRedirect(route('provider.dashboard'));
+        $this->assertAuthenticatedAs($driver, 'provider');
+
+        $logout = $this->post(route('provider.logout'));
+        $logout->assertRedirect(route('provider.login'));
+        $this->assertGuest('provider');
+    }
+
+    public function test_login_throttling_per_account_independent_of_ip(): void
+    {
+        $this->makeDriver(['email' => 'throttle@example.com']);
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.' . $i])
+                ->from(route('provider.login'))->post(route('provider.login.submit'), [
+                    'login' => 'throttle@example.com',
+                    'password' => 'wrong-password',
+                ]);
+        }
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.200'])
+            ->from(route('provider.login'))->post(route('provider.login.submit'), [
+                'login' => 'throttle@example.com',
+                'password' => 'Password123!',
+            ]);
+        $response->assertSessionHasErrors(['login' => 'Unable to sign in with those credentials.']);
+        $this->assertGuest('provider');
+    }
+
+    public function test_otp_is_bound_to_phone_single_use_and_locked_after_five_attempts(): void
+    {
+        $driver = $this->makeDriver(['phoneNumber' => '+260970000099']);
+        $recordKey = 'provider-otp:1:' . $driver->id . ':' . sha1('+260970000099');
+        Cache::put($recordKey, [
+            'hash' => Hash::make('123456'),
+            'phone' => '+260970000099',
+            'driver_id' => $driver->id,
+            'merchant_id' => 1,
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(10)->timestamp,
+        ], now()->addMinutes(10));
+
+        // wrong phone binding should fail
+        $this->from(route('provider.login.otp'))->post(route('provider.login.otp.submit'), ['phone' => '+260970000001', 'otp' => '123456'])
+            ->assertSessionHasErrors('otp');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->from(route('provider.login.otp'))->post(route('provider.login.otp.submit'), ['phone' => '+260970000099', 'otp' => '000000']);
+        }
+        $this->assertNull(Cache::get($recordKey));
+        RateLimiter::clear('provider-login-account:+260970000099');
+        RateLimiter::clear('provider-login-ip:+260970000099|127.0.0.1');
+
+        Cache::put($recordKey, [
+            'hash' => Hash::make('654321'),
+            'phone' => '+260970000099',
+            'driver_id' => $driver->id,
+            'merchant_id' => 1,
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(10)->timestamp,
+        ], now()->addMinutes(10));
+        $this->post(route('provider.login.otp.submit'), ['phone' => '+260970000099', 'otp' => '654321'])->assertRedirect(route('provider.dashboard'));
+        $this->assertAuthenticatedAs($driver, 'provider');
+        $this->assertNull(Cache::get($recordKey)); // single use
+    }
+
+    public function test_provider_cannot_access_other_provider_record(): void
+    {
+        $a = $this->makeDriver(['email' => 'a@example.com']);
+        $b = $this->makeDriver(['email' => 'b@example.com', 'phoneNumber' => '+260970000002']);
+        $this->assertFalse($a->can('view', $b));
+        $this->assertTrue($a->can('view', $a));
+    }
+}

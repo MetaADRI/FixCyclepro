@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $title ?? 'Provider' }} — {{ config('app.name', 'Fixcycle') }}</title>
+    @include('web.partials.theme-init')
+    @include('web.partials.config')
+    @if (file_exists(public_path('build/manifest.json')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        <link rel="stylesheet" href="{{ asset('build/app.css') }}">
+    @endif
+</head>
+<body class="min-h-screen bg-surface-muted text-slate-900 dark:text-white">
+    @include('web.partials.icons')
+    <div class="min-h-screen lg:flex">
+        <aside class="hidden w-64 shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 lg:flex lg:flex-col">
+            <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700">
+                <div class="text-lg font-extrabold">Fixcycle Provider</div>
+                <div class="text-xs text-slate-500">Web PWA shell</div>
+            </div>
+            <nav class="flex-1 px-3 py-4 space-y-1">
+                <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>
+            </nav>
+            <div class="p-4 border-t border-slate-200 dark:border-slate-700">
+                <form method="POST" action="{{ route('provider.logout') }}">
+                    @csrf
+                    <button type="submit" class="btn-ghost w-full">Sign out</button>
+                </form>
+            </div>
+        </aside>
+        <div class="flex-1">
+            <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="font-bold">{{ $header ?? 'Provider' }}</div>
+                    <form method="POST" action="{{ route('provider.logout') }}" class="lg:hidden">
+                        @csrf
+                        <button type="submit" class="btn-ghost !min-h-0 h-10 px-3 text-xs">Sign out</button>
+                    </form>
+                </div>
+            </header>
+            <main class="p-4 sm:p-6">{{ $slot ?? '' }}@yield('content')</main>
+        </div>
+    </div>
+</body>
+</html>
