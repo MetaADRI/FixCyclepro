@@ -94,21 +94,23 @@ class ProviderOnboardingService
             $groupId = (int) ($segment->segment_group_id ?? 0);
             $groupName = strtoupper((string) optional($segment->SegmentGroup)->group_name);
             $sub = (int) ($segment->sub_group_for_app ?? 0);
-            $isHandyman = $groupId === 2
-                || str_contains($groupName, 'HANDYMAN')
+            $isHandyman = str_contains($groupName, 'HANDYMAN')
                 || str_contains($groupName, 'SERVICE')
                 || str_contains($groupName, 'PLUMBER')
                 || str_contains($groupName, 'SALON')
-                || str_contains($groupName, 'ELECTRIC');
+                || str_contains($groupName, 'ELECTRIC')
+                || str_contains($groupName, 'BEAUTY')
+                || str_contains($groupName, 'CLEAN')
+                || in_array($sub, [2], true);
             $isVehicle = !$isHandyman && (
-                $groupId === 1
-                || str_contains($groupName, 'TAXI')
+                str_contains($groupName, 'TAXI')
                 || str_contains($groupName, 'DELIVERY')
                 || str_contains($groupName, 'TOWING')
                 || str_contains($groupName, 'TRANSPORT')
                 || str_contains($groupName, 'FOOD')
                 || str_contains($groupName, 'GROCERY')
-                || in_array($sub, [1, 3], true)
+                || str_contains($groupName, 'RIDE')
+                || in_array($sub, [1, 3, 4], true)
             );
             if ($isVehicle) {
                 return true;

@@ -121,5 +121,82 @@ class ProviderOnboardingTest extends TestCase
         $driver = $base['driver'];
         $this->actingAs($driver, 'provider')->get(route('provider.dashboard'))->assertRedirect(route('provider.onboarding.index'));
     }
+
+    public function test_basic_profile_validation_requires_first_name(): void
+    {
+        $base = $this->seedBase();
+        $driver = $base['driver'];
+        $this->actingAs($driver, 'provider')
+            ->from(route('provider.onboarding.index', ['step' => 'basic_profile']))
+            ->post(route('provider.onboarding.save'), ['step' => 'basic_profile', 'first_name' => '', 'phoneNumber' => '+260971111111'])
+            ->assertRedirect(route('provider.onboarding.index', ['step' => 'basic_profile']))
+            ->assertSessionHasErrors('first_name');
+    }
+
+    public function test_services_validation_requires_at_least_one_segment(): void
+    {
+        $base = $this->seedBase();
+        $driver = $base['driver'];
+        $this->actingAs($driver, 'provider')
+            ->from(route('provider.onboarding.index', ['step' => 'services']))
+            ->post(route('provider.onboarding.save'), ['step' => 'services', 'segment_ids' => []])
+            ->assertRedirect(route('provider.onboarding.index', ['step' => 'services']))
+            ->assertSessionHasErrors('segment_ids');
+    }
+
+    public function test_location_validation_rejects_invalid_coordinates_and_radius(): void
+    {
+        $base = $this->seedBase();
+        $driver = $base['driver'];
+        $this->actingAs($driver, 'provider')
+            ->from(route('provider.onboarding.index', ['step' => 'location']))
+            ->post(route('provider.onboarding.save'), ['step' => 'location', 'provider_service_lat' => 999, 'provider_service_lng' => 999, 'provider_service_radius_km' => 0])
+            ->assertRedirect(route('provider.onboarding.index', ['step' => 'location']))
+            ->assertSessionHasErrors(['provider_service_lat', 'provider_service_lng', 'provider_service_radius_km']);
+    }
+
+    public function test_transport_segment_requires_vehicle_step_and_docs(): void
+    {
+        $base = $this->seedBase();
+        $driver = $base['driver'];
+        $taxiGroupId = DB::table('segment_groups')->insertGetId(['group_name' => 'TAXI', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $taxiSegmentId = DB::table('segments')->insertGetId(['slag' => 'TAXI', 'segment_group_id' => $taxiGroupId, 'sub_group_for_app' => 1, 'sub_group_for_admin' => 1, 'is_coming_soon' => 0, 'name' => 'Taxi', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('merchant_segment')->insert(['merchant_id' => $base['merchantId'], 'segment_id' => $taxiSegmentId, 'segment_icon' => null]);
+
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.save'), ['step' => 'services', 'segment_ids' => [$taxiSegmentId], 'service_type_ids' => []]);
+        $draft = ProviderOnboardingDraft::where('driver_id', $driver->id)->first();
+        $seg = \App\Models\Segment::with('SegmentGroup')->find($taxiSegmentId);
+        $this->assertSame('TAXI', strtoupper((string) optional($seg->SegmentGroup)->group_name));
+        $service = app(\App\Services\Provider\ProviderOnboardingService::class);
+        $this->assertTrue($service->requiresVehicle($driver, $draft->payload_json), json_encode($draft->payload_json));
+        $steps = $service->stepsFor($driver, $draft->payload_json);
+        $this->assertContains('vehicle_docs', $steps);
+
+        $this->actingAs($driver, 'provider')
+            ->from(route('provider.onboarding.index', ['step' => 'vehicle_docs']))
+            ->post(route('provider.onboarding.save'), ['step' => 'vehicle_docs', 'vehicle_number' => ''])
+            ->assertRedirect(route('provider.onboarding.index', ['step' => 'vehicle_docs']))
+            ->assertSessionHasErrors('vehicle_number');
+    }
+
+    public function test_provider_can_receive_requests_false_until_complete_and_true_after_submit(): void
+    {
+        $base = $this->seedBase();
+        $driver = $base['driver'];
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.save'), ['step' => 'basic_profile', 'first_name' => 'Prov', 'last_name' => 'One', 'email' => 'prov@example.com', 'phoneNumber' => '+260971111111', 'provider_bio' => 'Bio']);
+        $driver->refresh();
+        $this->assertFalse((bool) $driver->provider_can_receive_requests);
+
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.save'), ['step' => 'services', 'segment_ids' => [$base['segmentId']], 'service_type_ids' => [$base['serviceTypeId']]]);
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.save'), ['step' => 'location', 'provider_service_lat' => -15.3875, 'provider_service_lng' => 28.3228, 'provider_service_radius_km' => 20]);
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.save'), ['step' => 'availability', 'availability' => ['monday' => ['enabled' => 1, 'start' => '08:00', 'end' => '17:00']]]);
+        $driver->refresh();
+        $this->assertFalse((bool) $driver->provider_can_receive_requests, 'Flag must remain false until explicit submit/completion flow.');
+
+        $this->actingAs($driver, 'provider')->post(route('provider.onboarding.submit'))->assertRedirect(route('provider.dashboard'));
+        $driver->refresh();
+        $this->assertTrue((bool) $driver->provider_can_receive_requests);
+        $this->assertSame('submitted', $driver->provider_onboarding_status);
+    }
 }
 
