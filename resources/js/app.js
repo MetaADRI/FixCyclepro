@@ -201,10 +201,10 @@ function hexToRgb(hex) {
 Alpine.data('appShell', () => ({
     nav: [
         { label: 'Home', path: '/app', icon: 'home' },
+        { label: 'Requests', path: '/app/requests', icon: 'bookings' },
         { label: 'Bookings', path: '/app/bookings', icon: 'bookings' },
         { label: 'Wallet', path: '/app/wallet', icon: 'wallet' },
         { label: 'Profile', path: '/app/profile', icon: 'profile' },
-        { label: 'Support', path: '/app/support', icon: 'support' },
     ],
     open: false,
     isActive(path) {
@@ -1488,6 +1488,75 @@ Alpine.data('profileScreen', () => ({
         api.clearSession();
         location.href = '/login?deleted=1';
     },
+}));
+
+/* ---------- web bid requests (Step 3) ---------- */
+
+Alpine.data('webRequestsScreen', () => ({
+    items: [], loading: true, error: '',
+    async init() {
+        this.loading = true; this.error = '';
+        try {
+            const r = await api.post('/api/user/web/requests', {});
+            if (!r.ok) { this.error = r.message || 'Could not load requests.'; return; }
+            this.items = Array.isArray(r.data) ? r.data : [];
+        } catch (e) { this.error = e.message || 'Could not load requests.'; }
+        finally { this.loading = false; }
+    },
+}));
+
+Alpine.data('webRequestForm', () => ({
+    saving: false, error: '', photos: [],
+    form: { category:'', description:'', pickup_location:'', pickup_latitude:'', pickup_longitude:'', drop_location:'', drop_latitude:'', drop_longitude:'', later_booking_date:'', later_booking_time:'', budget:'', urgency:'' },
+    async init() {
+        if (this.$el?.dataset?.mode === 'edit' && window.requestId) {
+            try {
+                const r = await api.post('/api/user/web/requests/' + window.requestId, {});
+                if (r.ok && r.data) {
+                    const d = r.data; this.form.category = d.meta?.category || ''; this.form.description = d.description || '';
+                    this.form.pickup_location = d.pickup_location || ''; this.form.drop_location = d.drop_location || '';
+                    this.form.later_booking_date = d.later_booking_date || ''; this.form.later_booking_time = d.later_booking_time || '';
+                    this.form.budget = d.budget || ''; this.form.urgency = d.meta?.urgency || '';
+                }
+            } catch (e) {}
+        }
+    },
+    setPhotos(e) { this.photos = Array.from(e.target.files || []); },
+    locate() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            this.form.pickup_latitude = String(pos.coords.latitude); this.form.pickup_longitude = String(pos.coords.longitude);
+            try { const a = await reverseGeocode({lat:pos.coords.latitude,lng:pos.coords.longitude}); if (a) this.form.pickup_location = a; } catch (e) {}
+        });
+    },
+    async submit() {
+        this.saving = true; this.error = '';
+        try {
+            const fd = new FormData();
+            Object.entries(this.form).forEach(([k,v]) => { if (v !== null && v !== undefined && v !== '') fd.append(k, v); });
+            this.photos.forEach(p => fd.append('photos[]', p));
+            const isEdit = this.$el?.dataset?.mode === 'edit' && window.requestId;
+            const path = isEdit ? '/api/user/web/requests/' + window.requestId + '/update' : '/api/user/web/requests/create';
+            const headers = { Accept: 'application/json' }; const t = localStorage.getItem('fixcycle_token'); if (t) headers.Authorization = 'Bearer ' + t;
+            const res = await fetch(path, { method: 'POST', headers, body: fd }); const body = await res.json().catch(() => ({}));
+            if (String(body.result) !== '1') throw new Error(body.message || 'Could not save request.');
+            const id = body.data?.id || window.requestId; location.href = '/app/requests/' + id;
+        } catch (e) { this.error = e.message || 'Could not save request.'; }
+        finally { this.saving = false; }
+    },
+}));
+
+Alpine.data('webRequestDetail', () => ({
+    request: null, bids: [], loading: true, error: '', acting: false, poll: null,
+    async init() { await this.load(); this.poll = setInterval(() => this.load(true), 12000); window.addEventListener('beforeunload', () => this.poll && clearInterval(this.poll)); },
+    canEdit() { return this.request && Number(this.request.status) === 1001 && !this.request.driver_id; },
+    canChoose() { return this.canEdit(); },
+    async load(silent=false) { if (!silent) this.loading = true; this.error = ''; try {
+        const r = await api.post('/api/user/web/requests/' + window.requestId, {}); if (!r.ok) throw new Error(r.message||'Could not load request.');
+        this.request = r.data; this.bids = Array.isArray(r.data?.bids) ? r.data.bids : [];
+    } catch (e) { if (!silent) this.error = e.message || 'Could not load request.'; } finally { this.loading = false; } },
+    async cancelRequest() { if (!confirm('Cancel this request?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/cancel', {}); if (!r.ok) throw new Error(r.message); await this.load(); } catch(e){ this.error=e.message||'Could not cancel.'; } finally { this.acting=false; } },
+    async chooseBid(bidId) { if (!confirm('Select this provider?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/bids/' + bidId + '/choose', {}); if (!r.ok) throw new Error(r.message); await this.load(); toast('Provider selected'); } catch(e){ this.error=e.message||'Could not select bid.'; } finally { this.acting=false; } },
 }));
 
 /* ---------- support / faq ---------- */

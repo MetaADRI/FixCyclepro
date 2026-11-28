@@ -1586,6 +1586,11 @@ Route::get('/app/support/{slug}', function ($slug) {
     return view('web.app.support-page', ['slug' => $slug]);
 })->name('web.support.page');
 
+Route::get('/app/requests', function () { return view('web.app.requests'); })->name('web.requests.index');
+Route::get('/app/requests/new', function () { return view('web.app.request-create'); })->name('web.requests.create');
+Route::get('/app/requests/{id}', function ($id) { return view('web.app.request-show', ['requestId' => $id]); })->name('web.requests.show');
+Route::get('/app/requests/{id}/edit', function ($id) { return view('web.app.request-edit', ['requestId' => $id]); })->name('web.requests.edit');
+
 Route::get('/offline', function () {
     return view('web.offline');
 })->name('web.offline');
