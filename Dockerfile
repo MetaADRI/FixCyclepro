@@ -53,8 +53,11 @@ WORKDIR /var/www/html
 # database/factories) that are not copied yet at this point, and the optimized
 # autoloader refuses to build when they are missing. The autoloader is generated
 # further down, after COPY . ., where those directories exist.
+# cellulant/checkout_encryption dist is served via GitLab API and can return 429;
+# prefer git source for that package only to avoid archive API rate limits.
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
+RUN composer config --no-plugins preferred-install.cellulant/checkout_encryption source \
+    && composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
 
 # Layer 2: application code.
 # .dockerignore excludes .env, vendor, storage contents and .git — the image
