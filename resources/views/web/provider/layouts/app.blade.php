@@ -23,6 +23,7 @@
             </div>
             <nav class="flex-1 px-3 py-4 space-y-1">
                 <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>
+                <a href="{{ route('provider.requests.index') }}" class="nav-item {{ request()->routeIs('provider.requests.*') ? 'nav-item-active' : '' }}">Requests</a>
                 <a href="{{ route('provider.onboarding.index') }}" class="nav-item {{ request()->routeIs('provider.onboarding.*') ? 'nav-item-active' : '' }}">Onboarding</a>
             </nav>
             <div class="p-4 border-t border-slate-200 dark:border-slate-700">
@@ -36,10 +37,13 @@
             <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
                 <div class="flex items-center justify-between gap-3">
                     <div class="font-bold">{{ $header ?? 'Provider' }}</div>
-                    <form method="POST" action="{{ route('provider.logout') }}" class="lg:hidden">
-                        @csrf
-                        <button type="submit" class="btn-ghost !min-h-0 h-10 px-3 text-xs">Sign out</button>
-                    </form>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('provider.requests.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.requests.*') ? 'text-brand-600' : '' }}">Requests</a>
+                        <form method="POST" action="{{ route('provider.logout') }}" class="lg:hidden">
+                            @csrf
+                            <button type="submit" class="btn-ghost !min-h-0 h-10 px-3 text-xs">Sign out</button>
+                        </form>
+                    </div>
                 </div>
             </header>
             <main class="p-4 sm:p-6">{{ $slot ?? '' }}@yield('content')</main>
