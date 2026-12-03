@@ -95,5 +95,14 @@
             Already have an account?
             <a href="/login" class="font-semibold brand-text">Sign in</a>
         </p>
+
+        <div class="rounded-2xl border border-slate-200 p-4 text-center text-sm dark:border-slate-700">
+            <p class="font-semibold text-slate-900 dark:text-white">Are you a service provider?</p>
+            <p class="mt-1 text-slate-500 dark:text-slate-400">Create a provider account to offer services and receive customer requests.</p>
+            <div class="mt-3 flex justify-center gap-4">
+                <a href="{{ route('provider.register') }}" class="font-semibold brand-text">Create provider account</a>
+                <a href="{{ route('provider.login') }}" class="font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400">Provider sign in</a>
+            </div>
+        </div>
     </div>
 @endcomponent

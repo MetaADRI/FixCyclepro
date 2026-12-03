@@ -1599,6 +1599,8 @@ Route::prefix('provider')->name('provider.')->group(function () {
     Route::middleware(['guest:provider', 'throttle:30,1'])->group(function () {
         Route::get('/login', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showLogin'])->name('login');
         Route::post('/login', [\App\Http\Controllers\Web\Provider\AuthController::class, 'login'])->name('login.submit');
+        Route::get('/register', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showRegister'])->name('register');
+        Route::post('/register', [\App\Http\Controllers\Web\Provider\AuthController::class, 'register'])->name('register.submit');
         Route::get('/login/otp', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showOtpLogin'])->name('login.otp');
         Route::post('/login/otp/send', [\App\Http\Controllers\Web\Provider\AuthController::class, 'sendOtp'])->name('login.otp.send');
         Route::post('/login/otp', [\App\Http\Controllers\Web\Provider\AuthController::class, 'loginOtp'])->name('login.otp.submit');

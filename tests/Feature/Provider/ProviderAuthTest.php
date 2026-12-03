@@ -17,6 +17,13 @@ class ProviderAuthTest extends TestCase
     {
         parent::setUp();
         $this->dropTables();
+        if (!Schema::hasTable('merchants')) {
+            Schema::create('merchants', function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name')->nullable();
+                $table->timestamps();
+            });
+        }
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('merchant_id')->nullable();
@@ -64,6 +71,19 @@ class ProviderAuthTest extends TestCase
                 Schema::enableForeignKeyConstraints();
             }
         }
+    }
+
+    private function makeMerchant(): int
+    {
+        $data = ['created_at' => now(), 'updated_at' => now()];
+        foreach (['BusinessName' => 'Test Merchant', 'name' => 'Test Merchant', 'email' => 'merchant.' . uniqid() . '@example.com', 'password' => Hash::make('Password123!'), 'BusinessLogo' => 'logo.png', 'merchantFirstName' => 'Test', 'merchantLastName' => 'Merchant', 'merchantPhone' => '+260970000000', 'merchantAddress' => 'Lusaka'] as $column => $value) {
+            if (Schema::hasColumn('merchants', $column)) {
+                $data[$column] = $value;
+            }
+        }
+        $id = (int) \Illuminate\Support\Facades\DB::table('merchants')->insertGetId($data);
+        config(['web.merchant_id' => $id]);
+        return $id;
     }
 
     private function makeDriver(array $attrs = []): Driver
@@ -188,5 +208,63 @@ class ProviderAuthTest extends TestCase
         $b = $this->makeDriver(['email' => 'b@example.com', 'phoneNumber' => '+260970000002']);
         $this->assertFalse($a->can('view', $b));
         $this->assertTrue($a->can('view', $a));
+    }
+
+    public function test_provider_can_register_and_is_logged_in(): void
+    {
+        $this->makeMerchant();
+
+        $response = $this->post(route('provider.register.submit'), [
+            'first_name' => 'New',
+            'last_name' => 'Provider',
+            'email' => 'new.provider@example.com',
+            'phone' => '260970000123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ]);
+
+        $response->assertRedirect(route('provider.onboarding.index'));
+        $this->assertDatabaseHas('drivers', [
+            'email' => 'new.provider@example.com',
+            'phoneNumber' => '+260970000123',
+        ]);
+        $this->assertAuthenticated('provider');
+    }
+
+    public function test_provider_registration_rejects_duplicate_email_or_phone(): void
+    {
+        $this->makeMerchant();
+
+        $payload = [
+            'first_name' => 'New',
+            'last_name' => 'Provider',
+            'email' => 'duplicate.provider@example.com',
+            'phone' => '260970000124',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ];
+
+        $this->post(route('provider.register.submit'), $payload)->assertRedirect(route('provider.onboarding.index'));
+        \Illuminate\Support\Facades\Auth::guard('provider')->logout();
+
+        $this->post(route('provider.register.submit'), $payload)->assertSessionHasErrors('email');
+        $this->assertSame(1, Driver::where('phoneNumber', '+260970000124')->count());
+    }
+
+    public function test_provider_can_login_with_phone_number_without_plus_prefix(): void
+    {
+        $driver = $this->makeDriver(['email' => 'phone@example.com', 'phoneNumber' => '+260970000098']);
+        RateLimiter::clear('provider-login-account:260970000098');
+        RateLimiter::clear('provider-login-ip:260970000098|127.0.0.1');
+
+        $response = $this->post(route('provider.login.submit'), [
+            'login' => '260970000098',
+            'password' => 'Password123!',
+        ]);
+
+        $response->assertRedirect(route('provider.dashboard'));
+        $this->assertAuthenticatedAs($driver, 'provider');
     }
 }

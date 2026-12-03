@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Web\Provider;
 
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
+use App\Models\Merchant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -26,6 +28,94 @@ class AuthController extends Controller
             return redirect()->route('provider.dashboard');
         }
         return view('web.provider.auth.login');
+    }
+
+    public function showRegister()
+    {
+        if (Auth::guard('provider')->check()) {
+            return redirect()->route('provider.dashboard');
+        }
+        return view('web.provider.auth.register');
+    }
+
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:191'],
+            'last_name' => ['nullable', 'string', 'max:191'],
+            'email' => ['required', 'email', 'max:191'],
+            'phone' => ['required', 'string', 'max:30'],
+            'password' => ['required', 'string', 'min:8', 'max:191', 'confirmed'],
+            'terms' => ['accepted'],
+        ]);
+
+        $merchant = $this->registrationMerchant();
+        if (!$merchant) {
+            throw ValidationException::withMessages([
+                'email' => 'Provider registration is not available right now. Please contact support.',
+            ]);
+        }
+
+        $email = Str::lower(trim($data['email']));
+        $phone = $this->normalizePhone($data['phone']);
+
+        $duplicate = Driver::query()
+            ->where('merchant_id', $merchant->id)
+            ->whereNull('driver_delete')
+            ->where(function ($query) use ($email, $phone, $data) {
+                $query->whereRaw('lower(email) = ?', [$email])
+                    ->orWhere('phoneNumber', $phone)
+                    ->orWhere('phoneNumber', trim($data['phone']));
+            })
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'email' => 'An account with those details already exists. Try signing in instead.',
+            ]);
+        }
+
+        $driver = new Driver();
+        $driver->merchant_id = $merchant->id;
+        $driver->first_name = $data['first_name'];
+        $driver->last_name = $data['last_name'] ?? null;
+        if (Schema::hasColumn('drivers', 'fullName')) {
+            $driver->fullName = trim($data['first_name'] . ' ' . ($data['last_name'] ?? ''));
+        }
+        $driver->email = $email;
+        $driver->phoneNumber = $phone;
+        $driver->password = Hash::make($data['password']);
+        $driver->driver_admin_status = 1;
+        $driver->driver_delete = null;
+        if (Schema::hasColumn('drivers', 'driver_verify_status')) {
+            $driver->driver_verify_status = 1;
+        }
+        if (Schema::hasColumn('drivers', 'signupFrom')) {
+            $driver->signupFrom = 1;
+        }
+        if (Schema::hasColumn('drivers', 'signupStep')) {
+            $driver->signupStep = 1;
+        }
+        if (Schema::hasColumn('drivers', 'provider_onboarding_status')) {
+            $driver->provider_onboarding_status = 'draft';
+        }
+        if (Schema::hasColumn('drivers', 'provider_profile_completeness')) {
+            $driver->provider_profile_completeness = 0;
+        }
+        if (Schema::hasColumn('drivers', 'provider_can_receive_requests')) {
+            $driver->provider_can_receive_requests = false;
+        }
+        if (Schema::hasColumn('drivers', 'country_area_id') && $merchant->country_area_id) {
+            $driver->country_area_id = $merchant->country_area_id;
+        }
+        $driver->save();
+
+        Auth::guard('provider')->login($driver, false);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('provider.onboarding.index')
+            ->with('status', 'Provider account created. Complete your onboarding to start receiving requests.');
     }
 
     public function login(Request $request)
@@ -207,8 +297,32 @@ class AuthController extends Controller
     private function findDriver(string $login): ?Driver
     {
         $login = trim($login);
-        $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phoneNumber';
-        return Driver::where($field, $login)->whereNull('driver_delete')->first();
+        if (filter_var($login, FILTER_VALIDATE_EMAIL)) {
+            return Driver::query()
+                ->whereNull('driver_delete')
+                ->whereRaw('lower(email) = ?', [Str::lower($login)])
+                ->first();
+        }
+
+        $normalized = $this->normalizePhone($login);
+        return Driver::query()
+            ->whereNull('driver_delete')
+            ->where(function ($query) use ($login, $normalized) {
+                $query->where('phoneNumber', $login)->orWhere('phoneNumber', $normalized);
+            })
+            ->first();
+    }
+
+    private function registrationMerchant(): ?Merchant
+    {
+        $merchantId = config('web.merchant_id');
+        if ($merchantId) {
+            $merchant = Merchant::find($merchantId);
+            if ($merchant) {
+                return $merchant;
+            }
+        }
+        return Merchant::query()->orderBy('id')->first();
     }
 
     private function driverAllowed(Driver $driver): bool

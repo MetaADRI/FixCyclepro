@@ -41,5 +41,14 @@
             <a href="/signup" class="font-semibold brand-text">Create an account</a>
             <a href="/otp" class="font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400">Sign in with a code</a>
         </div>
+
+        <div class="rounded-2xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+            <p class="font-semibold text-slate-900 dark:text-white">Offer services on Fixcycle?</p>
+            <p class="mt-1 text-slate-500 dark:text-slate-400">Create a provider account to receive customer requests.</p>
+            <div class="mt-3 flex gap-4">
+                <a href="{{ route('provider.register') }}" class="font-semibold brand-text">Become a provider</a>
+                <a href="{{ route('provider.login') }}" class="font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400">Provider sign in</a>
+            </div>
+        </div>
     </div>
 @endcomponent

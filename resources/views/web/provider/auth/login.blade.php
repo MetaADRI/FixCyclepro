@@ -34,8 +34,17 @@
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" value="1"> Remember me</label>
                 <button type="submit" class="btn-primary w-full">Sign in</button>
             </form>
-            <div class="mt-4 text-center text-sm">
-                <a href="{{ route('provider.login.otp') }}" class="font-semibold text-brand-600">Sign in with OTP</a>
+            <div class="mt-4 space-y-2 text-center text-sm">
+                <div>
+                    <a href="{{ route('provider.login.otp') }}" class="font-semibold text-brand-600">Sign in with OTP</a>
+                </div>
+                <div>
+                    <a href="{{ route('provider.register') }}" class="font-semibold text-brand-600">New provider? Create a provider account</a>
+                </div>
+                <div class="text-slate-500">
+                    Looking to book a service instead?
+                    <a href="{{ route('web.login') }}" class="font-semibold text-brand-600">Customer sign in</a>
+                </div>
             </div>
         </div>
     </main>

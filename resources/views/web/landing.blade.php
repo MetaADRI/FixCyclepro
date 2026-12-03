@@ -33,6 +33,7 @@
                     <svg class="h-5 w-5 dark:hidden" aria-hidden="true"><use href="#i-moon"/></svg>
                     <svg class="hidden h-5 w-5 dark:block" aria-hidden="true"><use href="#i-sun"/></svg>
                 </button>
+                <a href="{{ route('provider.login') }}" class="btn-ghost hidden px-3 py-2 sm:inline-flex sm:px-4">For providers</a>
                 <a href="/login" class="btn-ghost px-3 py-2 sm:px-4">Sign in</a>
                 <a href="/signup" class="btn-primary px-3 py-2 sm:px-4">Get started</a>
             </nav>
@@ -54,6 +55,10 @@
                 <a href="/signup" class="btn-primary px-6 py-3 text-center">Create your account</a>
                 <a href="/login" class="btn-ghost px-6 py-3 text-center">I already have an account</a>
             </div>
+            <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                Are you a service provider?
+                <a href="{{ route('provider.register') }}" class="font-semibold brand-text">Join as a provider</a>
+            </p>
             <ul class="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <li class="flex items-center gap-1.5"><svg class="h-4 w-4 brand-text" aria-hidden="true"><use href="#i-check"/></svg> Live trip tracking</li>
                 <li class="flex items-center gap-1.5"><svg class="h-4 w-4 brand-text" aria-hidden="true"><use href="#i-check"/></svg> Upfront pricing</li>
@@ -325,6 +330,8 @@
                 <ul class="mt-3 space-y-2 text-sm text-slate-500 dark:text-slate-400">
                     <li><a href="/signup" class="transition-colors hover:text-brand-600 dark:hover:text-brand-400">Create an account</a></li>
                     <li><a href="/login" class="transition-colors hover:text-brand-600 dark:hover:text-brand-400">Sign in</a></li>
+                    <li><a href="{{ route('provider.register') }}" class="transition-colors hover:text-brand-600 dark:hover:text-brand-400">Become a provider</a></li>
+                    <li><a href="{{ route('provider.login') }}" class="transition-colors hover:text-brand-600 dark:hover:text-brand-400">Provider sign in</a></li>
                 </ul>
             </div>
             <div>
