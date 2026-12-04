@@ -23,6 +23,13 @@
     </div>
     <div class="card p-4 flex items-center justify-between gap-3">
         <div>
+            <div class="font-semibold">My jobs</div>
+            <div class="text-sm text-slate-500">{{ $jobCounts['active'] }} active job{{ $jobCounts['active'] === 1 ? '' : 's' }}. Update status and manage accepted work.</div>
+        </div>
+        <a href="{{ route('provider.jobs.index') }}" class="btn-primary">View jobs</a>
+    </div>
+    <div class="card p-4 flex items-center justify-between gap-3">
+        <div>
             <div class="font-semibold">Provider profile</div>
             <div class="text-sm text-slate-500">Update your onboarding details, services, location, and availability.</div>
         </div>

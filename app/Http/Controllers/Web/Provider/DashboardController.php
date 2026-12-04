@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Web\Provider;
 
 use App\Http\Controllers\Controller;
+use App\Services\Provider\ProviderJobLifecycleService;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
+    public function __construct(private ProviderJobLifecycleService $jobs)
+    {
+    }
+
     public function index()
     {
         $driver = Auth::guard('provider')->user();
@@ -16,6 +21,7 @@ class DashboardController extends Controller
         if (in_array($status, ['draft','pending','submitted'], true) && $completeness < 100) {
             return redirect()->route('provider.onboarding.index');
         }
-        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive'));
+        $jobCounts = $this->jobs->counts($driver);
+        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts'));
     }
 }

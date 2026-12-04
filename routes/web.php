@@ -1611,6 +1611,10 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/requests/feed', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'feed'])->name('requests.feed');
         Route::get('/requests/{id}', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'show'])->name('requests.show');
         Route::post('/requests/{id}/bids', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'submitBid'])->name('requests.bids.store');
+        Route::get('/jobs', [\App\Http\Controllers\Web\Provider\JobsController::class, 'index'])->name('jobs.index');
+        Route::get('/jobs/{id}', [\App\Http\Controllers\Web\Provider\JobsController::class, 'show'])->name('jobs.show');
+        Route::post('/jobs/{id}/status', [\App\Http\Controllers\Web\Provider\JobsController::class, 'status'])->name('jobs.status');
+        Route::post('/jobs/{id}/cancel', [\App\Http\Controllers\Web\Provider\JobsController::class, 'cancel'])->name('jobs.cancel');
         Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
         Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');

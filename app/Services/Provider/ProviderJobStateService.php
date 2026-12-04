@@ -5,6 +5,7 @@ namespace App\Services\Provider;
 use App\Enums\ProviderJobStatus;
 use App\Models\Booking;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class ProviderJobStateService
@@ -21,21 +22,28 @@ class ProviderJobStateService
                 ]);
             }
 
-            $history = $locked->booking_status_history;
-            $history = is_array($history) ? $history : (json_decode((string) $history, true) ?: []);
-            $entry = array_filter([
-                'from' => $fromStatus,
-                'to' => $toStatus,
-                'at' => now()->toIso8601String(),
-                'actor_type' => $historyMeta['actor_type'] ?? null,
-                'actor_id' => $historyMeta['actor_id'] ?? null,
-                'note' => $historyMeta['note'] ?? null,
-            ], function ($v) { return $v !== null; });
-            $history[] = $entry;
+            $hasHistoryColumn = Schema::hasColumn('bookings', 'booking_status_history');
+            if ($hasHistoryColumn) {
+                $history = $locked->booking_status_history;
+                $history = is_array($history) ? $history : (json_decode((string) $history, true) ?: []);
+                $entry = array_filter([
+                    'booking_status' => $toStatus,
+                    'booking_timestamp' => time(),
+                    'from' => $fromStatus,
+                    'to' => $toStatus,
+                    'at' => now()->toIso8601String(),
+                    'actor_type' => $historyMeta['actor_type'] ?? null,
+                    'actor_id' => $historyMeta['actor_id'] ?? null,
+                    'note' => $historyMeta['note'] ?? null,
+                ], function ($v) { return $v !== null; });
+                $history[] = $entry;
+            }
 
             $locked->fill($attributes);
             $locked->booking_status = $toStatus;
-            $locked->booking_status_history = json_encode($history);
+            if ($hasHistoryColumn) {
+                $locked->booking_status_history = json_encode($history);
+            }
             $locked->save();
 
             $this->writeNormalizedHistory($locked, $fromStatus, $toStatus, $historyMeta);

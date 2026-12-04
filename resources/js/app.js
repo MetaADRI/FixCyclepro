@@ -1551,12 +1551,14 @@ Alpine.data('webRequestDetail', () => ({
     async init() { await this.load(); this.poll = setInterval(() => this.load(true), 12000); window.addEventListener('beforeunload', () => this.poll && clearInterval(this.poll)); },
     canEdit() { return this.request && Number(this.request.status) === 1001 && !this.request.driver_id; },
     canChoose() { return this.canEdit(); },
+    canConfirm() { return !!(this.request && this.request.can_confirm); },
     async load(silent=false) { if (!silent) this.loading = true; this.error = ''; try {
         const r = await api.post('/api/user/web/requests/' + window.requestId, {}); if (!r.ok) throw new Error(r.message||'Could not load request.');
         this.request = r.data; this.bids = Array.isArray(r.data?.bids) ? r.data.bids : [];
     } catch (e) { if (!silent) this.error = e.message || 'Could not load request.'; } finally { this.loading = false; } },
     async cancelRequest() { if (!confirm('Cancel this request?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/cancel', {}); if (!r.ok) throw new Error(r.message); await this.load(); } catch(e){ this.error=e.message||'Could not cancel.'; } finally { this.acting=false; } },
     async chooseBid(bidId) { if (!confirm('Select this provider?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/bids/' + bidId + '/choose', {}); if (!r.ok) throw new Error(r.message); await this.load(); toast('Provider selected'); } catch(e){ this.error=e.message||'Could not select bid.'; } finally { this.acting=false; } },
+    async confirmJob() { if (!confirm('Confirm this job was completed?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/confirm', {}); if (!r.ok) throw new Error(r.message); await this.load(); toast('Job confirmed'); } catch(e){ this.error=e.message||'Could not confirm job.'; } finally { this.acting=false; } },
 }));
 
 /* ---------- support / faq ---------- */
