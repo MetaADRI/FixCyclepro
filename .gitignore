@@ -69,3 +69,7 @@ OPENCODE_MEGA_PROMPT.md
 /.kilo/
 checkin-*.md
 .neon
+
+.env.testing
+.env.testing.*
+!.env.testing.example

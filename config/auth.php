@@ -87,6 +87,10 @@ return [
             'driver' => 'session',
             'provider' => 'handyman_store',
         ],
+        'provider' => [
+            'driver' => 'session',
+            'provider' => 'drivers',
+        ],
     ],
 
     'providers' => [

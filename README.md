@@ -27,6 +27,32 @@ This branch is creating to write the code for all-in-one (multi-segments).
 6) Role & permission with area wise
 7)  
 
+# Provider Web Demo (test DB)
+
+Demo accounts (after seeding `.env.testing` / `fixcycle_test`):
+
+- Provider web: `provider.demo@fixcycle.test` / `Password123!` (`/provider/login`)
+- Customer web: `customer.demo@fixcycle.test` / `Password123!` (`/login`, then `/app`)
+
+Seed test DB (PowerShell):
+
+```powershell
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php artisan tinker --env=testing --execute="require_once database_path('seeds/ProviderWebDemoSeeder.php'); (new ProviderWebDemoSeeder)->run(); echo 'seeded';"
+```
+
+Run dev server against test DB (PowerShell):
+
+```powershell
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Provider tests (PowerShell):
+
+```powershell
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderAuthTest
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderOnboardingTest
+```
+
 # Maintenance
 
 The old `/clear-cache`, `/queue-start`, and `/queue-restart` web routes were removed.

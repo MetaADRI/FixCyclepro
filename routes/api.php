@@ -1086,6 +1086,16 @@ Route::prefix('user')->group(function () {
         // Delivery Routes
         Route::post('/manage-tip', 'Api\CommonController@addTip');
 
+        Route::prefix('web')->group(function () {
+            Route::post('/requests', 'Api\Web\WebBidController@index');
+            Route::post('/requests/create', 'Api\Web\WebBidController@store');
+            Route::post('/requests/{id}', 'Api\Web\WebBidController@show');
+            Route::post('/requests/{id}/update', 'Api\Web\WebBidController@update');
+            Route::post('/requests/{id}/cancel', 'Api\Web\WebBidController@cancel');
+            Route::post('/requests/{id}/bids', 'Api\Web\WebBidController@bids');
+            Route::post('/requests/{id}/bids/{bidId}/choose', 'Api\Web\WebBidController@chooseBid');
+        });
+
         Route::post('/dpo-paygate-initiate', 'PaymentMethods\RandomPaymentController@dpoPaygateInitiate');
 
         Route::post('amole/otp/generate', ['as' => 'api.user.amole.otp.generate', 'uses' => 'PaymentMethods\EwalletController@amoleGeneratePaymentOtp']);

@@ -48,7 +48,7 @@ Route::get('paymentcomplate', function () {
     return 'done';
 })->name("paymentcomplate");
 
-/* Maintenance (cache/queue control) is done via artisan — see README "Maintenance" */
+/* Maintenance (cache/queue control) is done via artisan - see README "Maintenance" */
 
 Route::get('/health', function () {
     return response('OK', 200);
@@ -1523,10 +1523,10 @@ Route::prefix('merchant/admin')->group(function () {
     });
 });
 /* ===========================================================
-   PHASE 3 � CUSTOMER-FACING PWA
+   PHASE 3 - CUSTOMER-FACING PWA
    Heavy lifting is done client-side against the existing
    /api/user/* endpoints (Passport bearer token, requested_from=web).
-   Pages are thin shells that reuse the same API controllers � no
+   Pages are thin shells that reuse the same API controllers - no
    business logic is forked here.
    =========================================================== */
 
@@ -1586,6 +1586,34 @@ Route::get('/app/support/{slug}', function ($slug) {
     return view('web.app.support-page', ['slug' => $slug]);
 })->name('web.support.page');
 
+Route::get('/app/requests', function () { return view('web.app.requests'); })->name('web.requests.index');
+Route::get('/app/requests/new', function () { return view('web.app.request-create'); })->name('web.requests.create');
+Route::get('/app/requests/{id}', function ($id) { return view('web.app.request-show', ['requestId' => $id]); })->name('web.requests.show');
+Route::get('/app/requests/{id}/edit', function ($id) { return view('web.app.request-edit', ['requestId' => $id]); })->name('web.requests.edit');
+
 Route::get('/offline', function () {
     return view('web.offline');
 })->name('web.offline');
+
+Route::prefix('provider')->name('provider.')->group(function () {
+    Route::middleware(['guest:provider', 'throttle:30,1'])->group(function () {
+        Route::get('/login', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [\App\Http\Controllers\Web\Provider\AuthController::class, 'login'])->name('login.submit');
+        Route::get('/register', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showRegister'])->name('register');
+        Route::post('/register', [\App\Http\Controllers\Web\Provider\AuthController::class, 'register'])->name('register.submit');
+        Route::get('/login/otp', [\App\Http\Controllers\Web\Provider\AuthController::class, 'showOtpLogin'])->name('login.otp');
+        Route::post('/login/otp/send', [\App\Http\Controllers\Web\Provider\AuthController::class, 'sendOtp'])->name('login.otp.send');
+        Route::post('/login/otp', [\App\Http\Controllers\Web\Provider\AuthController::class, 'loginOtp'])->name('login.otp.submit');
+    });
+    Route::middleware(['provider.auth', 'throttle:120,1'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\Provider\DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/requests', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'index'])->name('requests.index');
+        Route::get('/requests/feed', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'feed'])->name('requests.feed');
+        Route::get('/requests/{id}', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'show'])->name('requests.show');
+        Route::post('/requests/{id}/bids', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'submitBid'])->name('requests.bids.store');
+        Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
+        Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
+        Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');
+        Route::post('/logout', [\App\Http\Controllers\Web\Provider\AuthController::class, 'logout'])->name('logout');
+    });
+});
