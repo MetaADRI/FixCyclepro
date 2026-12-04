@@ -26,6 +26,8 @@ class ProviderJobStateServiceTest extends TestCase
 
         Schema::create('bookings', function (Blueprint $table) {
             $table->increments('id');
+            $table->unsignedInteger('merchant_id')->nullable();
+            $table->unsignedInteger('merchant_booking_id')->nullable();
             $table->unsignedInteger('driver_id')->nullable();
             $table->integer('booking_status')->nullable();
             $table->text('booking_status_history')->nullable();

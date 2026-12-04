@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Traits\ImageTrait;
 use App\Models\Booking;
 use App\Models\BookingRequestDriver;
+use App\Services\Provider\ProviderJobLifecycleService;
 use App\Services\Web\WebBidBookingService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\MerchantTrait;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +67,18 @@ class WebBidController extends Controller
         return $this->successResponse('Request cancelled', $this->bookingPayload($booking));
     }
 
+    public function confirm(Request $request, ProviderJobLifecycleService $jobs, $id)
+    {
+        $booking = $this->owned($request, $id);
+        try {
+            $booking = $jobs->confirmCompletion($booking, (int) $request->user('api')->id);
+        } catch (ValidationException $e) {
+            return $this->failedResponse(collect($e->errors())->flatten()->first() ?: 'Job could not be confirmed.');
+        }
+
+        return $this->successResponse('Job confirmed', $this->bookingPayload($booking->fresh(), true));
+    }
+
     public function bids(Request $request, $id)
     {
         $booking = $this->owned($request, $id);
@@ -106,6 +120,34 @@ class WebBidController extends Controller
         return $q->firstOrFail();
     }
 
+    private function customerStatusLabel(int $status, bool $pending): string
+    {
+        if ($pending) return 'Awaiting your confirmation';
+
+        return [
+            ProviderJobStatus::REQUESTED => 'Waiting for bids',
+            ProviderJobStatus::ACCEPTED => 'Provider accepted',
+            ProviderJobStatus::ARRIVED => 'Provider has arrived',
+            ProviderJobStatus::STARTED => 'Job in progress',
+            ProviderJobStatus::COMPLETED => 'Completed',
+            ProviderJobStatus::USER_CANCELLED => 'Cancelled',
+            ProviderJobStatus::DRIVER_CANCELLED => 'Cancelled by provider',
+            ProviderJobStatus::ADMIN_CANCELLED => 'Cancelled by support',
+            ProviderJobStatus::EXPIRED => 'Expired',
+            ProviderJobStatus::AUTO_EXPIRED => 'Expired',
+        ][$status] ?? ucwords(str_replace('_', ' ', ProviderJobStatus::legacyToProvider($status)));
+    }
+
+    private function dateString($value): ?string
+    {
+        if (empty($value)) return null;
+        try {
+            return Carbon::parse($value)->toDateTimeString();
+        } catch (\Throwable $e) {
+            return (string) $value;
+        }
+    }
+
     private function rules(): array
     {
         return [
@@ -127,11 +169,24 @@ class WebBidController extends Controller
         if (Schema::hasColumn('bookings','additional_information')) {
             $raw = $b->additional_information; $raw = is_array($raw)?$raw:(json_decode((string)$raw,true) ?: []); $meta = $raw['web_request'] ?? [];
         }
+        $status = (int) $b->booking_status;
+        $pending = Schema::hasColumn('bookings', 'provider_substatus')
+            && Schema::hasColumn('bookings', 'customer_confirmed_at')
+            && (string) ($b->provider_substatus ?? '') === ProviderJobStatus::PROVIDER_COMPLETED_PENDING_CONFIRMATION
+            && empty($b->customer_confirmed_at)
+            && $status === ProviderJobStatus::STARTED;
         $payload = [
-            'id'=>$b->id,'status'=>(int)$b->booking_status,'status_label'=>ProviderJobStatus::legacyToProvider((int)$b->booking_status),
+            'id'=>$b->id,'status'=>$status,
+            'status_key'=>ProviderJobStatus::legacyToProvider($status),
+            'status_label'=>$this->customerStatusLabel($status, $pending),
             'pickup_location'=>$b->pickup_location,'drop_location'=>$b->drop_location,'description'=>$b->additional_notes,
             'budget'=>$b->estimate_bill,'later_booking_date'=>$b->later_booking_date,'later_booking_time'=>$b->later_booking_time,
             'driver_id'=>$b->driver_id,'meta'=>$meta,'created_at'=>optional($b->created_at)->toDateTimeString(),
+            'is_awaiting_confirmation'=>$pending,
+            'can_confirm'=>$pending,
+            'customer_confirmed_at'=>$this->dateString($b->customer_confirmed_at ?? null),
+            'auto_confirm_at'=>$this->dateString($b->auto_confirm_at ?? null),
+            'dispute_status'=>$b->dispute_status ?? null,
         ];
         if ($withBids) {
             $payload['bids'] = BookingRequestDriver::with('Driver')->where('booking_id',$b->id)->orderByDesc('id')->get()->map(fn($bid)=>[

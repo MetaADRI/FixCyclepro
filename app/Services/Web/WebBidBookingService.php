@@ -6,6 +6,7 @@ use App\Enums\ProviderJobStatus;
 use App\Models\Booking;
 use App\Models\BookingRequestDriver;
 use App\Models\Driver;
+use App\Services\Provider\ProviderJobStateService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class WebBidBookingService
 {
+    public function __construct(private ProviderJobStateService $states)
+    {
+    }
+
     public function create(array $data, $user): Booking
     {
         return DB::transaction(function () use ($data, $user) {
@@ -62,10 +67,15 @@ class WebBidBookingService
     public function cancel(Booking $booking): Booking
     {
         if (in_array((int)$booking->booking_status, ProviderJobStatus::terminal(), true)) return $booking;
-        $booking->booking_status = ProviderJobStatus::USER_CANCELLED;
-        if (Schema::hasColumn('bookings','cancel_reason_code')) $booking->cancel_reason_code = 'customer_cancelled_web';
-        $booking->save();
-        return $booking;
+
+        $attributes = [];
+        if (Schema::hasColumn('bookings','cancel_reason_code')) $attributes['cancel_reason_code'] = 'customer_cancelled_web';
+
+        return $this->states->transition($booking, ProviderJobStatus::USER_CANCELLED, $attributes, [
+            'actor_type' => 'customer',
+            'actor_id' => $booking->user_id,
+            'note' => 'Cancelled from the customer web app.',
+        ]);
     }
 
     public function chooseBid(Booking $booking, BookingRequestDriver $bid): Booking
@@ -95,10 +105,14 @@ class WebBidBookingService
 
             $this->assertNoOverlap($booking, (int)$chosenBid->driver_id);
 
-            $booking->driver_id = $chosenBid->driver_id;
-            $booking->booking_status = ProviderJobStatus::ACCEPTED;
-            if (Schema::hasColumn('bookings','estimate_bill') && !empty($chosenBid->bid_amount)) $booking->estimate_bill = $chosenBid->bid_amount;
-            $booking->save();
+            $attributes = ['driver_id' => $chosenBid->driver_id];
+            if (Schema::hasColumn('bookings','estimate_bill') && !empty($chosenBid->bid_amount)) $attributes['estimate_bill'] = $chosenBid->bid_amount;
+
+            $booking = $this->states->transition($booking, ProviderJobStatus::ACCEPTED, $attributes, [
+                'actor_type' => 'customer',
+                'actor_id' => $booking->user_id,
+                'note' => 'Customer selected this bid.',
+            ]);
 
             BookingRequestDriver::where('booking_id', $booking->id)
                 ->where('id','!=',$chosenBid->id)

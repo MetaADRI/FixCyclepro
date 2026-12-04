@@ -1094,6 +1094,7 @@ Route::prefix('user')->group(function () {
             Route::post('/requests/{id}/cancel', 'Api\Web\WebBidController@cancel');
             Route::post('/requests/{id}/bids', 'Api\Web\WebBidController@bids');
             Route::post('/requests/{id}/bids/{bidId}/choose', 'Api\Web\WebBidController@chooseBid');
+            Route::post('/requests/{id}/confirm', 'Api\Web\WebBidController@confirm');
         });
 
         Route::post('/dpo-paygate-initiate', 'PaymentMethods\RandomPaymentController@dpoPaygateInitiate');
