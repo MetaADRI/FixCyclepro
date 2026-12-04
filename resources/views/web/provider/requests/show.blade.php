@@ -70,8 +70,52 @@
     </div>
 
     <div class="card p-6">
-        <h2 class="font-bold">Bidding</h2>
-        <p class="mt-1 text-sm text-slate-500">This request is open for review. Bid actions will appear here when bidding opens for your account.</p>
+        <h2 class="font-bold">Your bid</h2>
+
+        @if (session('status'))
+            <div class="mt-3 rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
+        @endif
+
+        @if ($errors->any())
+            <div class="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @php($bidStatus = $bid ? (int) $bid->request_status : null)
+
+        @if ($bidStatus === 2)
+            <p class="mt-2 text-sm text-green-700">Your bid was selected by the customer.</p>
+        @elseif ($bidStatus === 3)
+            <p class="mt-2 text-sm text-slate-500">This bid was not selected for the request.</p>
+        @else
+            @if ($bid)
+                <p class="mt-2 text-sm text-slate-500">
+                    Current bid: <span class="font-semibold">ZMW {{ number_format((float) $bid->bid_amount, 2) }}</span>.
+                    Updating this form replaces your existing offer.
+                </p>
+            @endif
+
+            <form method="POST" action="{{ route('provider.requests.bids.store', $request['id']) }}" class="mt-4 space-y-4">
+                @csrf
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="amount" class="block text-sm font-semibold">Bid amount ({{ config('web.currency', 'ZMW') }})</label>
+                        <input id="amount" name="amount" type="number" step="0.01" min="1" required
+                            value="{{ old('amount', $bid->bid_amount ?? $request['budget'] ?? '') }}"
+                            class="input mt-1 w-full" placeholder="0.00">
+                    </div>
+                    <div>
+                        <label for="note" class="block text-sm font-semibold">Message to customer</label>
+                        <textarea id="note" name="note" rows="2" maxlength="1000"
+                            class="input mt-1 w-full" placeholder="Availability, scope, or inclusions">{{ old('note', $bid->bid_note ?? '') }}</textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary">{{ $bid ? 'Update bid' : 'Submit bid' }}</button>
+            </form>
+        @endif
     </div>
 </div>
 @endsection

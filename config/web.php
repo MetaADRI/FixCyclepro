@@ -37,4 +37,10 @@ return [
 
     'currency_symbol' => env('WEB_CURRENCY_SYMBOL', 'K'),
 
+    'provider_default_job_duration_minutes' => (int) env('PROVIDER_DEFAULT_JOB_DURATION_MINUTES', 60),
+
+    'provider_overlap_buffer_minutes' => (int) env('PROVIDER_OVERLAP_BUFFER_MINUTES', 15),
+
+    'provider_auto_confirm_hours' => (int) env('PROVIDER_AUTO_CONFIRM_HOURS', 48),
+
 ];

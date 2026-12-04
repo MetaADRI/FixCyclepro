@@ -5,6 +5,8 @@ namespace App\Services\Web;
 use App\Enums\ProviderJobStatus;
 use App\Models\Booking;
 use App\Models\BookingRequestDriver;
+use App\Models\Driver;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -73,19 +75,101 @@ class WebBidBookingService
             throw ValidationException::withMessages(['booking' => 'Request is no longer open.']);
         }
         return DB::transaction(function () use ($booking, $bid) {
+            $provider = Driver::where('id', $bid->driver_id)->lockForUpdate()->first();
+            if (!$provider || (int)$provider->driver_admin_status !== 1 || (int)$provider->driver_delete === 1) {
+                throw ValidationException::withMessages(['bid' => 'The selected provider is not available.']);
+            }
+
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
             if ((int)$booking->booking_status !== ProviderJobStatus::REQUESTED || !empty($booking->driver_id)) {
                 throw ValidationException::withMessages(['booking' => 'Request is no longer open.']);
             }
-            $booking->driver_id = $bid->driver_id;
+
+            $chosenBid = BookingRequestDriver::where('id', $bid->id)
+                ->where('booking_id', $booking->id)
+                ->lockForUpdate()
+                ->first();
+            if (!$chosenBid || (int)$chosenBid->request_status === 3) {
+                throw ValidationException::withMessages(['bid' => 'This bid is no longer available.']);
+            }
+
+            $this->assertNoOverlap($booking, (int)$chosenBid->driver_id);
+
+            $booking->driver_id = $chosenBid->driver_id;
             $booking->booking_status = ProviderJobStatus::ACCEPTED;
-            if (Schema::hasColumn('bookings','estimate_bill') && !empty($bid->bid_amount)) $booking->estimate_bill = $bid->bid_amount;
+            if (Schema::hasColumn('bookings','estimate_bill') && !empty($chosenBid->bid_amount)) $booking->estimate_bill = $chosenBid->bid_amount;
             $booking->save();
-            BookingRequestDriver::where('booking_id', $booking->id)->where('id','!=',$bid->id)->update(['request_status' => 3]);
-            $bid->request_status = 1;
-            $bid->save();
+
+            BookingRequestDriver::where('booking_id', $booking->id)
+                ->where('id','!=',$chosenBid->id)
+                ->update(['request_status' => 3]);
+
+            $chosenBid->request_status = 2;
+            $chosenBid->save();
+
             return $booking->fresh();
         });
+    }
+
+    private function assertNoOverlap(Booking $booking, int $providerId): void
+    {
+        $start = $this->bookingStart($booking);
+        $end = $start->copy()->addMinutes($this->bookingDuration($booking) + $this->overlapBuffer());
+
+        $active = Booking::where('driver_id', $providerId)
+            ->where('id', '!=', $booking->id)
+            ->whereNotIn('booking_status', ProviderJobStatus::terminal())
+            ->get();
+
+        foreach ($active as $existing) {
+            $existingStart = $this->bookingStart($existing);
+            $existingEnd = $existingStart->copy()->addMinutes($this->bookingDuration($existing) + $this->overlapBuffer());
+            if ($start < $existingEnd && $end > $existingStart) {
+                throw ValidationException::withMessages([
+                    'bid' => 'This provider already has an overlapping booking at the requested time.',
+                ]);
+            }
+        }
+    }
+
+    private function bookingStart(Booking $booking): Carbon
+    {
+        $timezone = config('app.timezone');
+        if (!empty($booking->later_booking_date)) {
+            $time = !empty($booking->later_booking_time) ? $booking->later_booking_time : '09:00';
+            try {
+                return Carbon::parse($booking->later_booking_date . ' ' . $time, $timezone);
+            } catch (\Throwable $e) {
+            }
+        }
+        if (!empty($booking->booking_timestamp)) {
+            try {
+                return Carbon::parse($booking->booking_timestamp, $timezone);
+            } catch (\Throwable $e) {
+            }
+        }
+        if (!empty($booking->created_at)) {
+            return Carbon::parse($booking->created_at, $timezone);
+        }
+
+        return now($timezone);
+    }
+
+    private function bookingDuration(Booking $booking): int
+    {
+        foreach (['travel_time', 'estimate_time'] as $column) {
+            $value = $booking->getAttribute($column);
+            if (is_numeric($value) && (int) $value > 0) {
+                return (int) $value;
+            }
+        }
+
+        return max(1, (int) config('web.provider_default_job_duration_minutes', 60));
+    }
+
+    private function overlapBuffer(): int
+    {
+        return max(0, (int) config('web.provider_overlap_buffer_minutes', 15));
     }
 
     private function storeMeta(Booking $booking, array $data): void

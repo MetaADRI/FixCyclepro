@@ -1610,6 +1610,7 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/requests', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'index'])->name('requests.index');
         Route::get('/requests/feed', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'feed'])->name('requests.feed');
         Route::get('/requests/{id}', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'show'])->name('requests.show');
+        Route::post('/requests/{id}/bids', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'submitBid'])->name('requests.bids.store');
         Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
         Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');

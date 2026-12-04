@@ -13,6 +13,7 @@ use App\Traits\MerchantTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class WebBidController extends Controller
 {
@@ -90,7 +91,11 @@ class WebBidController extends Controller
         $booking = $this->owned($request, $id);
         $bid = BookingRequestDriver::where('booking_id',$booking->id)->find($bidId);
         if (!$bid) return $this->failedResponse('Bid not found');
-        $booking = $service->chooseBid($booking, $bid);
+        try {
+            $booking = $service->chooseBid($booking, $bid);
+        } catch (ValidationException $e) {
+            return $this->failedResponse(collect($e->errors())->flatten()->first() ?: 'Provider could not be selected.');
+        }
         return $this->successResponse('Provider selected', $this->bookingPayload($booking, true));
     }
 

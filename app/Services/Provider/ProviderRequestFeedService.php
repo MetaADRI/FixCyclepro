@@ -100,6 +100,8 @@ class ProviderRequestFeedService
         }
         if ($provider->merchant_id) {
             $query->where('bookings.merchant_id', $provider->merchant_id);
+        } else {
+            $query->whereRaw('1 = 0');
         }
 
         return $query;
