@@ -30,8 +30,14 @@
             </section>
 
             <div class="card w-full p-6 sm:p-8">
-                <p class="text-sm font-semibold text-brand-600">Provider account</p>
-                <h2 class="mt-1 text-2xl font-extrabold">Create your account</h2>
+                <div class="flex items-center gap-3">
+                    <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-12 w-12 object-contain dark:hidden">
+                    <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-12 w-12 object-contain dark:block">
+                    <div>
+                        <p class="text-sm font-semibold text-brand-600">Fixcycle provider account</p>
+                        <h2 class="text-2xl font-extrabold">Create your account</h2>
+                    </div>
+                </div>
                 <p class="mt-1 text-sm text-slate-500">For electricians, plumbers, cleaners, and all other service providers. You’ll choose your service categories next.</p>
 
                 @if ($errors->any())

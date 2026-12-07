@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Provider OTP sign in — {{ config('app.name', 'Fixcycle') }}</title>
+    <title>{{ $title ?? 'Provider OTP sign in' }} - {{ config('app.name', 'Fixcycle') }}</title>
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -16,8 +16,15 @@
 <body class="min-h-screen bg-surface-muted text-slate-900 dark:text-white">
     <main class="mx-auto flex min-h-screen max-w-md items-center p-4">
         <div class="card w-full p-6">
-            <h1 class="text-2xl font-extrabold">Provider OTP sign in</h1>
-            <p class="mt-1 text-sm text-slate-500">Reuses existing driver OTP flow.</p>
+            <div class="flex items-center gap-3">
+                <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-12 w-12 object-contain dark:hidden">
+                <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-12 w-12 object-contain dark:block">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fixcycle</p>
+                    <h1 class="text-2xl font-extrabold">Provider OTP sign in</h1>
+                </div>
+            </div>
+            <p class="mt-3 text-sm text-slate-500">Sign in with a one-time code sent to your phone.</p>
             @if (session('status'))
                 <div class="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
             @endif

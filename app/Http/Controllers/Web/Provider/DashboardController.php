@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Web\Provider;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\Segment;
+use App\Models\ServiceType;
 use App\Services\Provider\ProviderJobLifecycleService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -22,6 +26,56 @@ class DashboardController extends Controller
             return redirect()->route('provider.onboarding.index');
         }
         $jobCounts = $this->jobs->counts($driver);
-        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts'));
+        $topRequestedServices = $this->topRequestedServices($driver);
+        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices'));
+    }
+
+    private function topRequestedServices($driver): array
+    {
+        $merchantId = $driver->merchant_id ?? null;
+
+        $query = Booking::query()
+            ->select('segment_id', 'service_type_id', DB::raw('COUNT(*) as total_requests'))
+            ->whereNotNull('segment_id');
+
+        if (!empty($merchantId)) {
+            $query->where('merchant_id', $merchantId);
+        }
+
+        $rows = $query
+            ->groupBy('segment_id', 'service_type_id')
+            ->orderByDesc('total_requests')
+            ->limit(5)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $segmentIds = $rows->pluck('segment_id')->filter()->unique()->values()->all();
+        $serviceTypeIds = $rows->pluck('service_type_id')->filter()->unique()->values()->all();
+
+        $segments = Segment::query()
+            ->whereIn('id', $segmentIds)
+            ->get()
+            ->keyBy('id');
+
+        $serviceTypes = empty($serviceTypeIds)
+            ? collect()
+            : ServiceType::query()->whereIn('id', $serviceTypeIds)->get()->keyBy('id');
+
+        return $rows->map(function ($row) use ($segments, $serviceTypes, $merchantId) {
+            $segment = $segments->get($row->segment_id);
+            $serviceType = $row->service_type_id ? $serviceTypes->get($row->service_type_id) : null;
+
+            $segmentName = $segment ? ($segment->Name($merchantId) ?: ('Service #'.$row->segment_id)) : 'Unknown service';
+            $serviceTypeName = $serviceType ? ($serviceType->ServiceName($merchantId) ?: null) : null;
+
+            return [
+                'name' => $serviceTypeName ?: $segmentName,
+                'category' => $serviceTypeName ? $segmentName : null,
+                'total_requests' => (int) $row->total_requests,
+            ];
+        })->values()->all();
     }
 }

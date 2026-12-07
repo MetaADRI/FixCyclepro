@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Provider' }} Ã¢â‚¬â€ {{ config('app.name', 'Fixcycle') }}</title>
+    <title>{{ $title ?? 'Provider' }} - {{ config('app.name', 'Fixcycle') }}</title>
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -18,8 +18,14 @@
     <div class="min-h-screen lg:flex">
         <aside class="hidden w-64 shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 lg:flex lg:flex-col">
             <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700">
-                <div class="text-lg font-extrabold">Fixcycle Provider</div>
-                <div class="text-xs text-slate-500">For all service providers</div>
+                <a href="{{ route('provider.dashboard') }}" class="flex items-center gap-3" aria-label="{{ config('app.name', 'Fixcycle') }} provider home">
+                    <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-10 w-10 object-contain dark:hidden">
+                    <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-10 w-10 object-contain dark:block">
+                    <div>
+                        <div class="text-base font-extrabold leading-tight">Fixcycle Provider</div>
+                        <div class="text-xs text-slate-500">For all service providers</div>
+                    </div>
+                </a>
             </div>
             <nav class="flex-1 px-3 py-4 space-y-1">
                 <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>
@@ -37,7 +43,11 @@
         <div class="flex-1">
             <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
                 <div class="flex items-center justify-between gap-3">
-                    <div class="font-bold">{{ $header ?? 'Provider' }}</div>
+                    <a href="{{ route('provider.dashboard') }}" class="flex items-center gap-2" aria-label="{{ config('app.name', 'Fixcycle') }} provider home">
+                        <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-8 w-8 object-contain dark:hidden">
+                        <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-8 w-8 object-contain dark:block">
+                        <span class="font-bold">{{ $header ?? 'Provider' }}</span>
+                    </a>
                     <div class="flex items-center gap-2">
                         <a href="{{ route('provider.requests.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.requests.*') ? 'text-brand-600' : '' }}">Requests</a>
                         <a href="{{ route('provider.jobs.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.jobs.*') ? 'text-brand-600' : '' }}">Jobs</a>
