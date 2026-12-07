@@ -5,8 +5,8 @@
         <div class="rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
     <div class="card p-6">
-        <h1 class="text-2xl font-extrabold">Provider dashboard</h1>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Review matching requests and manage your provider profile from the web marketplace.</p>
+        <h1 class="text-2xl font-extrabold">Welcome, {{ $driver->first_name ?: 'Provider' }}</h1>
+        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Manage your services, check new customer requests, and track your jobs in one place.</p>
     </div>
     <div class="grid gap-4 sm:grid-cols-4">
         <div class="card p-4"><div class="text-xs text-slate-500">Account</div><div class="mt-1 font-bold">{{ $driver->driver_admin_status == 1 ? 'Active' : 'Blocked' }}</div></div>

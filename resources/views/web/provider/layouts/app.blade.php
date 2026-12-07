@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Provider' }} â€” {{ config('app.name', 'Fixcycle') }}</title>
+    <title>{{ $title ?? 'Provider' }} Ã¢â‚¬â€ {{ config('app.name', 'Fixcycle') }}</title>
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -19,7 +19,7 @@
         <aside class="hidden w-64 shrink-0 border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 lg:flex lg:flex-col">
             <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700">
                 <div class="text-lg font-extrabold">Fixcycle Provider</div>
-                <div class="text-xs text-slate-500">Web PWA shell</div>
+                <div class="text-xs text-slate-500">For all service providers</div>
             </div>
             <nav class="flex-1 px-3 py-4 space-y-1">
                 <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>

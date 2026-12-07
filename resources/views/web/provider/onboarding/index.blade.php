@@ -14,8 +14,8 @@
     <div class="card p-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-2xl font-extrabold">Provider onboarding</h1>
-                <p class="text-sm text-slate-500">Complete your profile to receive matching web requests.</p>
+                <h1 class="text-2xl font-extrabold">Set up your provider profile</h1>
+                <p class="text-sm text-slate-500">Choose the services you offer (plumbing, electrical, cleaning, transport, and more) so the right customer requests can find you.</p>
             </div>
             <div class="text-sm font-semibold">Completeness: {{ $completeness }}%</div>
         </div>
@@ -52,7 +52,8 @@
                 <div><label class="mb-1 block text-sm font-medium">Profile image</label><input type="file" name="profile_image" accept="image/*" class="block w-full text-sm"></div>
             @elseif($step === 'services')
                 <div>
-                    <label class="mb-2 block text-sm font-medium">Service segments/categories</label>
+                    <label class="mb-2 block text-sm font-medium">What services do you offer?</label>
+                    <p class="mb-2 text-xs text-slate-500">Pick all that apply. This is for every kind of provider, not drivers only.</p>
                     <div class="grid gap-2 sm:grid-cols-2">
                         @foreach($segments as $segment)
                             @php $checked = in_array($segment->id, old('segment_ids', (array) data_get($payload,'services.segment_ids',[]))); @endphp
@@ -64,7 +65,7 @@
                     </div>
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-medium">Service types (optional)</label>
+                    <label class="mb-2 block text-sm font-medium">Specific service types (optional)</label>
                     <div class="grid gap-2 sm:grid-cols-2 max-h-72 overflow-auto border rounded-xl p-3 dark:border-slate-700">
                         @forelse($serviceTypes as $st)
                             @php $checked = in_array($st->id, old('service_type_ids', (array) data_get($payload,'services.service_type_ids',[]))); @endphp
