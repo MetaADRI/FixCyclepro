@@ -31,12 +31,21 @@ class DriverBackup extends Authenticatable
 
     public function NewDriverId($merchantID)
     {
-        $driver = Driver::where([['merchant_id', '=', $merchantID]])->latest()->first();
-        if (!empty($driver)) {
-            return $driver->merchant_driver_id + 1;
-        } else {
-            return 1;
-        }
+        $maxNumeric = Driver::where('merchant_id', $merchantID)
+            ->get(['merchant_driver_id'])
+            ->map(function ($driver) {
+                $value = $driver->merchant_driver_id;
+                if (is_numeric($value)) {
+                    return (int) $value;
+                }
+                if (is_string($value) && preg_match('/(\d+)$/', $value, $matches)) {
+                    return (int) $matches[1];
+                }
+                return 0;
+            })
+            ->max();
+
+        return ((int) $maxNumeric) + 1;
     }
 
     public function OutStandings()
