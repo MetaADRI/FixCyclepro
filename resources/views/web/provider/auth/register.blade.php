@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Create provider account' }} — {{ config('app.name', 'Fixcycle') }}</title>
+    <title>{{ $title ?? 'Create provider account' }} - {{ config('app.name', 'Fixcycle') }}</title>
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -14,57 +14,75 @@
     @endif
 </head>
 <body class="min-h-screen bg-surface-muted text-slate-900 dark:text-white">
-    <main class="mx-auto flex min-h-screen max-w-md items-center p-4">
-        <div class="card w-full p-6">
-            <h1 class="text-2xl font-extrabold">Create a provider account</h1>
-            <p class="mt-1 text-sm text-slate-500">Offer services on Fixcycle and receive customer requests.</p>
+    <main class="mx-auto flex min-h-screen max-w-5xl items-center p-4 sm:p-6">
+        <div class="grid w-full gap-6 lg:grid-cols-2 lg:items-stretch">
+            <section class="card hidden flex-col justify-between bg-gradient-to-br from-brand-600 to-brand-700 p-8 text-white lg:flex">
+                <div>
+                    <p class="text-sm font-semibold uppercase tracking-wide text-white/80">Fixcycle for providers</p>
+                    <h1 class="mt-3 text-3xl font-extrabold leading-tight">Offer your service. Get real customer requests.</h1>
+                    <p class="mt-3 text-sm text-white/85">Electricians, plumbers, cleaners, mechanics, movers, technicians, and more can join.</p>
+                </div>
+                <div class="mt-8 space-y-3 text-sm">
+                    <div class="rounded-2xl bg-white/10 p-4"><div class="font-semibold">Any service type</div><div class="mt-1 text-white/80">Choose the services you offer during setup.</div></div>
+                    <div class="rounded-2xl bg-white/10 p-4"><div class="font-semibold">Work in your area</div><div class="mt-1 text-white/80">Set your location, radius, and availability.</div></div>
+                    <div class="rounded-2xl bg-white/10 p-4"><div class="font-semibold">You control your offers</div><div class="mt-1 text-white/80">See requests, send your price, and manage jobs.</div></div>
+                </div>
+            </section>
 
-            @if ($errors->any())
-                <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
-            @endif
+            <div class="card w-full p-6 sm:p-8">
+                <p class="text-sm font-semibold text-brand-600">Provider account</p>
+                <h2 class="mt-1 text-2xl font-extrabold">Create your account</h2>
+                <p class="mt-1 text-sm text-slate-500">For electricians, plumbers, cleaners, and all other service providers. You’ll choose your service categories next.</p>
 
-            <form method="POST" action="{{ route('provider.register.submit') }}" class="mt-6 space-y-4">
-                @csrf
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium" for="first_name">First name</label>
-                        <input id="first_name" name="first_name" value="{{ old('first_name') }}" required autocomplete="given-name" class="input w-full" />
+                @if ($errors->any())
+                    <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
+                @endif
+
+                <form method="POST" action="{{ route('provider.register.submit') }}" class="mt-6 space-y-4">
+                    @csrf
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="first_name">First name</label>
+                            <input id="first_name" name="first_name" value="{{ old('first_name') }}" required autocomplete="given-name" class="input w-full" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="last_name">Last name</label>
+                            <input id="last_name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" class="input w-full" />
+                        </div>
                     </div>
                     <div>
-                        <label class="mb-1 block text-sm font-medium" for="last_name">Last name</label>
-                        <input id="last_name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" class="input w-full" />
+                        <label class="mb-1 block text-sm font-medium" for="email">Email</label>
+                        <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" class="input w-full" placeholder="you@example.com" />
                     </div>
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium" for="email">Email</label>
-                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" class="input w-full" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium" for="phone">Phone number</label>
-                    <input id="phone" type="tel" name="phone" value="{{ old('phone') }}" required autocomplete="tel" placeholder="+260 97 000 0000" class="input w-full" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium" for="password">Password</label>
-                    <input id="password" type="password" name="password" required autocomplete="new-password" class="input w-full" />
-                </div>
-                <div>
-                    <label class="mb-1 block text-sm font-medium" for="password_confirmation">Confirm password</label>
-                    <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" class="input w-full" />
-                </div>
-                <label class="flex items-start gap-2 text-sm">
-                    <input type="checkbox" name="terms" value="1" class="mt-0.5" required>
-                    <span>I agree to the provider terms and understand my account will be reviewed before it can receive requests.</span>
-                </label>
-                <button type="submit" class="btn-primary w-full">Create provider account</button>
-            </form>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium" for="phone">Phone number</label>
+                        <input id="phone" type="tel" name="phone" value="{{ old('phone') }}" required autocomplete="tel" placeholder="+260 97 000 0000" class="input w-full" />
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="password">Password</label>
+                            <input id="password" type="password" name="password" required autocomplete="new-password" class="input w-full" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="password_confirmation">Confirm password</label>
+                            <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" class="input w-full" />
+                        </div>
+                    </div>
+                    <label class="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                        <input type="checkbox" name="terms" value="1" class="mt-0.5" required>
+                        <span>I agree to the provider terms and understand my account may be reviewed before it can receive requests.</span>
+                    </label>
+                    <button type="submit" class="btn-primary w-full">Create provider account</button>
+                </form>
 
-            <div class="mt-4 space-y-2 text-center text-sm">
-                <div>
-                    <a href="{{ route('provider.login') }}" class="font-semibold text-brand-600">Already have a provider account? Sign in</a>
-                </div>
-                <div class="text-slate-500">
-                    Looking to book a service instead?
-                    <a href="{{ route('web.login') }}" class="font-semibold text-brand-600">Customer sign in</a>
+                <div class="mt-5 space-y-2 text-center text-sm">
+                    <div>
+                        <a href="{{ route('provider.login') }}" class="font-semibold text-brand-600">Already have an account? Sign in</a>
+                    </div>
+                    <div class="text-slate-500">
+                        Want to book a service?
+                        <a href="{{ route('web.login') }}" class="font-semibold text-brand-600">Customer sign in</a>
+                    </div>
                 </div>
             </div>
         </div>

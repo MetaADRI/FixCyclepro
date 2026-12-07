@@ -17,7 +17,7 @@
     <main class="mx-auto flex min-h-screen max-w-md items-center p-4">
         <div class="card w-full p-6">
             <h1 class="text-2xl font-extrabold">Provider sign in</h1>
-            <p class="mt-1 text-sm text-slate-500">Use your existing driver/provider credentials.</p>
+            <p class="mt-1 text-sm text-slate-500">Sign in to manage your services, requests, and jobs.</p>
             @if ($errors->any())
                 <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
             @endif
