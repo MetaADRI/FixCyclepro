@@ -43,4 +43,10 @@ return [
 
     'provider_auto_confirm_hours' => (int) env('PROVIDER_AUTO_CONFIRM_HOURS', 48),
 
+    'provider_heartbeat_timeout_minutes' => (int) env('PROVIDER_HEARTBEAT_TIMEOUT_MINUTES', 10),
+
+    'provider_auto_off_hours' => (int) env('PROVIDER_AUTO_OFF_HOURS', 8),
+
+    'provider_location_blur_meters' => (int) env('PROVIDER_LOCATION_BLUR_METERS', 150),
+
 ];

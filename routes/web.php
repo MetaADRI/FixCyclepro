@@ -1607,6 +1607,8 @@ Route::prefix('provider')->name('provider.')->group(function () {
     });
     Route::middleware(['provider.auth', 'throttle:120,1'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\Provider\DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/availability/toggle', [\App\Http\Controllers\Web\Provider\AvailabilityController::class, 'toggle'])->name('availability.toggle');
+        Route::post('/availability/heartbeat', [\App\Http\Controllers\Web\Provider\AvailabilityController::class, 'heartbeat'])->name('availability.heartbeat');
         Route::get('/requests', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'index'])->name('requests.index');
         Route::get('/requests/feed', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'feed'])->name('requests.feed');
         Route::get('/requests/{id}', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'show'])->name('requests.show');

@@ -49,6 +49,14 @@
                         <span class="font-bold">{{ $header ?? 'Provider' }}</span>
                     </a>
                     <div class="flex items-center gap-2">
+                        @php $providerActive = (bool) (auth('provider')->user()->is_active_now ?? false); @endphp
+                        <form method="POST" action="{{ route('provider.availability.toggle') }}" class="hidden sm:block">
+                            @csrf
+                            <input type="hidden" name="is_active_now" value="{{ $providerActive ? 0 : 1 }}">
+                            <button type="submit" class="btn-ghost !min-h-0 h-10 px-3 text-xs {{ $providerActive ? 'text-green-700' : 'text-slate-600' }}">
+                                <span class="inline-block h-2 w-2 rounded-full {{ $providerActive ? 'bg-green-500' : 'bg-slate-400' }} mr-1"></span>{{ $providerActive ? 'Active' : 'Offline' }}
+                            </button>
+                        </form>
                         <a href="{{ route('provider.requests.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.requests.*') ? 'text-brand-600' : '' }}">Requests</a>
                         <a href="{{ route('provider.jobs.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.jobs.*') ? 'text-brand-600' : '' }}">Jobs</a>
                         <form method="POST" action="{{ route('provider.logout') }}" class="lg:hidden">
@@ -61,6 +69,38 @@
             <main class="p-4 sm:p-6">{{ $slot ?? '' }}@yield('content')</main>
         </div>
     </div>
+    @auth('provider')
+    @if(auth('provider')->user()->is_active_now ?? false)
+    <script>
+    (function(){
+      const shareLive = {{ (auth('provider')->user()->share_live_location ?? false) ? 'true' : 'false' }};
+      async function beat(pos){
+        const token = document.querySelector('meta[name="csrf-token"]')?.content;
+        const body = {};
+        if(pos && pos.coords){ body.lat = pos.coords.latitude; body.lng = pos.coords.longitude; }
+        try {
+          await fetch('{{ route('provider.availability.heartbeat') }}', {
+            method:'POST',
+            headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':token},
+            body: JSON.stringify(body),
+            keepalive:true
+          });
+        } catch(e) {}
+      }
+      function tick(){
+        if(shareLive && navigator.geolocation){
+          navigator.geolocation.getCurrentPosition(beat, function(){ beat(); }, {enableHighAccuracy:false, timeout:8000, maximumAge:30000});
+        } else {
+          beat();
+        }
+      }
+      tick();
+      setInterval(tick, 45000);
+      window.addEventListener('beforeunload', function(){ tick(); });
+    })();
+    </script>
+    @endif
+    @endauth
 </body>
 </html>
 

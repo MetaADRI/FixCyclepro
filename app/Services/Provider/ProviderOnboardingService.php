@@ -285,6 +285,9 @@ class ProviderOnboardingService
             $driver->provider_service_lat = data_get($loc, 'provider_service_lat');
             $driver->provider_service_lng = data_get($loc, 'provider_service_lng');
             $driver->provider_location_updated_at = now();
+            if (Schema::hasColumn('drivers', 'location_source') && empty($driver->location_source)) {
+                $driver->location_source = 'base';
+            }
         }
         if (isset($loc['provider_service_radius_km'])) $driver->provider_service_radius_km = data_get($loc, 'provider_service_radius_km');
         if (isset($loc['country_area_id']) && $loc['country_area_id']) $driver->country_area_id = $loc['country_area_id'];

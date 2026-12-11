@@ -4,6 +4,37 @@
     @if (session('status'))
         <div class="rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
+
+    <div class="card p-6 border-2 {{ $isActiveNow ? 'border-green-300 bg-green-50/40 dark:border-green-700 dark:bg-green-900/10' : 'border-slate-200 dark:border-slate-700' }}">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block h-3 w-3 rounded-full {{ $isActiveNow ? 'bg-green-500' : 'bg-slate-400' }}"></span>
+                    <h2 class="text-xl font-extrabold">{{ $isActiveNow ? 'You are Active now' : 'You are Offline' }}</h2>
+                </div>
+                <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                    {{ $isActiveNow ? 'Customers nearby can see you as available. Keep this page open so we know you are still active.' : 'Turn on Active when you are ready to receive nearby customer requests.' }}
+                </p>
+                <p class="mt-1 text-xs text-slate-500">
+                    @if($lastSeenAt) Last seen: {{ \Carbon\Carbon::parse($lastSeenAt)->diffForHumans() }}. @endif
+                    Auto-off after {{ (int) config('web.provider_auto_off_hours', 8) }} hours or {{ (int) config('web.provider_heartbeat_timeout_minutes', 10) }} minutes without a heartbeat.
+                </p>
+            </div>
+            <form method="POST" action="{{ route('provider.availability.toggle') }}" class="space-y-3 min-w-[220px]">
+                @csrf
+                <input type="hidden" name="is_active_now" value="{{ $isActiveNow ? 0 : 1 }}">
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="share_live_location" value="1" {{ $shareLiveLocation ? 'checked' : '' }} class="rounded">
+                    <span>Share my live location while active</span>
+                </label>
+                <button type="submit" class="btn-primary w-full {{ $isActiveNow ? '!bg-slate-700 hover:!bg-slate-800' : '' }}">
+                    {{ $isActiveNow ? 'Go offline' : 'Go active now' }}
+                </button>
+            </form>
+        </div>
+        <p class="mt-3 text-xs text-slate-500">Your public map location is approximate for privacy. Exact location is shared only after a customer engages you.</p>
+    </div>
+
     <div class="card p-6">
         <h1 class="text-2xl font-extrabold">Welcome, {{ $driver->first_name ?: 'Provider' }}</h1>
         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Manage your services, check new customer requests, and track your jobs in one place.</p>

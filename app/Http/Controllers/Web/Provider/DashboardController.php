@@ -7,18 +7,21 @@ use App\Models\Booking;
 use App\Models\Segment;
 use App\Models\ServiceType;
 use App\Services\Provider\ProviderJobLifecycleService;
+use App\Services\Provider\ProviderPresenceService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __construct(private ProviderJobLifecycleService $jobs)
+    public function __construct(private ProviderJobLifecycleService $jobs, private ProviderPresenceService $presence)
     {
     }
 
     public function index()
     {
         $driver = Auth::guard('provider')->user();
+        $this->presence->expireIfStale($driver);
+        $driver->refresh();
         $status = $driver->provider_onboarding_status ?: 'draft';
         $completeness = (int) ($driver->provider_profile_completeness ?? 0);
         $canReceive = (bool) ($driver->provider_can_receive_requests ?? false);
@@ -27,7 +30,10 @@ class DashboardController extends Controller
         }
         $jobCounts = $this->jobs->counts($driver);
         $topRequestedServices = $this->topRequestedServices($driver);
-        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices'));
+        $isActiveNow = (bool) ($driver->is_active_now ?? false);
+        $shareLiveLocation = (bool) ($driver->share_live_location ?? false);
+        $lastSeenAt = $driver->last_seen_at ?? null;
+        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices','isActiveNow','shareLiveLocation','lastSeenAt'));
     }
 
     private function topRequestedServices($driver): array
