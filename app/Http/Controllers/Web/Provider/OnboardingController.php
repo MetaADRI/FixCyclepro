@@ -41,6 +41,16 @@ class OnboardingController extends Controller
         }
 
         $data = $this->validateStep($request, $step);
+        if ($step === 'location') {
+            $areas = app(\App\Services\Provider\ServiceAreaService::class);
+            $lat = isset($data['provider_service_lat']) ? (float) $data['provider_service_lat'] : null;
+            $lng = isset($data['provider_service_lng']) ? (float) $data['provider_service_lng'] : null;
+            if (!$areas->canParticipateAt($lat, $lng)) {
+                return redirect()->route('provider.onboarding.index', ['step' => 'location'])
+                    ->withErrors(['location' => $areas->notInAreaMessage()])
+                    ->withInput();
+            }
+        }
         $data = $this->handleUploads($request, $driver, $step, $data);
 
         // Merge with existing step payload so partial saves are preserved.
