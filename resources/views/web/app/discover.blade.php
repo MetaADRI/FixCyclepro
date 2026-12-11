@@ -1,0 +1,267 @@
+@component('web.layouts.app', ['title' => 'Find providers'])
+    <div class="mx-auto max-w-7xl px-4 py-6 pb-28 lg:pb-8 sm:px-6">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-brand-700">Service discovery</p>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Find providers near you</h1>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Search your area, compare providers, then send a request.</p>
+            </div>
+            <a href="/app/requests/new" class="btn-primary w-full sm:w-auto">Request a service</a>
+        </div>
+
+        <div class="mt-5 grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
+            <div class="card p-4 sm:p-5">
+                <div class="space-y-4">
+                    <div>
+                        <label class="input-label" for="disc-area">Service area</label>
+                        <select id="disc-area" class="input">
+                            <option value="">Choose area</option>
+                            @foreach($serviceAreas as $a)
+                                <option value="{{ $a['id'] }}" data-lat="{{ $a['center_lat'] }}" data-lng="{{ $a['center_lng'] }}" data-radius="{{ $a['default_radius_km'] }}" data-max="{{ $a['max_radius_km'] }}">{{ $a['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <p id="disc-area-msg" class="mt-1 text-xs text-slate-500"></p>
+                    </div>
+                    <div>
+                        <label class="input-label" for="disc-search">Search address / landmark</label>
+                        <div class="flex gap-2">
+                            <input id="disc-search" class="input" placeholder="e.g. Kabulonga, Lusaka">
+                            <button id="disc-search-btn" type="button" class="btn-ghost shrink-0">Search</button>
+                        </div>
+                        <ul id="disc-results" class="mt-2 hidden overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"></ul>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="disc-use-location" type="button" class="btn-ghost text-sm">Use my location</button>
+                        <button id="disc-pin-mode" type="button" class="btn-ghost text-sm">Drop pin on map</button>
+                    </div>
+                    <div>
+                        <label class="input-label" for="disc-neighbourhood">Neighbourhood</label>
+                        <select id="disc-neighbourhood" class="input"><option value="">Any neighbourhood</option></select>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                        <div>
+                            <label class="input-label" for="disc-segment">Service</label>
+                            <select id="disc-segment" class="input">
+                                <option value="">All services</option>
+                                @foreach($segments as $s)
+                                    <option value="{{ $s->id }}">{{ $s->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="input-label" for="disc-type">Specific job</label>
+                            <select id="disc-type" class="input"><option value="">Any</option>
+                                @foreach($serviceTypes as $t)
+                                    <option value="{{ $t->id }}" data-segment="{{ $t->segment_id }}">{{ $t->serviceName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="input-label" for="disc-max-price">Max price (ZMW)</label>
+                            <input id="disc-max-price" type="number" min="0" step="1" class="input" placeholder="Any">
+                        </div>
+                        <div>
+                            <label class="input-label" for="disc-min-rating">Min rating</label>
+                            <select id="disc-min-rating" class="input">
+                                <option value="">Any</option>
+                                <option value="4.5">4.5+</option><option value="4">4.0+</option><option value="3.5">3.5+</option><option value="3">3.0+</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="input-label" for="disc-sort">Sort by</label>
+                            <select id="disc-sort" class="input">
+                                <option value="distance">Distance</option>
+                                <option value="rating">Rating</option>
+                                <option value="price">Price</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <label class="flex min-h-[46px] items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                                <input id="disc-offline" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600"> Include offline providers
+                            </label>
+                        </div>
+                    </div>
+                    <p id="disc-status" class="text-xs text-slate-500">Choose an area or use your location to see providers.</p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="card overflow-hidden">
+                    <div id="provider-map" class="h-[340px] w-full sm:h-[420px]"></div>
+                </div>
+                <div class="card p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Providers</h2>
+                            <p id="disc-count" class="text-sm text-slate-500">0 providers</p>
+                        </div>
+                        <button id="disc-refresh" type="button" class="btn-ghost text-sm">Refresh</button>
+                    </div>
+                    <div id="disc-empty" class="mt-4 hidden rounded-2xl border border-dashed border-slate-300 p-5 text-center dark:border-slate-700">
+                        <p class="font-semibold text-slate-900 dark:text-white">No providers yet in this area</p>
+                        <p class="mt-1 text-sm text-slate-500">Be the first to offer this service and get early customers.</p>
+                        <a href="/provider/register" class="btn-primary mt-4">Register as a provider</a>
+                    </div>
+                    <div id="disc-list" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function(){
+        const areas = @json($serviceAreas);
+        const tileUrl = @json($mapTileUrl);
+        const tileAttr = @json($mapTileAttribution);
+        const $ = (id)=>document.getElementById(id);
+        const state = {lat:null,lng:null,radius:10,maxRadius:30,areaId:null,pinMode:false,marker:null,areaCircle:null,providerMarkers:[],timer:null,lastLabel:''};
+        const map = window.L ? window.L.map('provider-map') : null;
+        if(!map){ $('disc-status').textContent = 'Map could not load. Please refresh.'; return; }
+        window.L.tileLayer(tileUrl,{maxZoom:19,attribution:tileAttr}).addTo(map);
+        map.setView([-15.4167,28.2833], 12);
+
+        function setStatus(msg, err){ const el=$('disc-status'); el.textContent=msg||''; el.className='text-xs '+(err?'text-red-600':'text-slate-500'); }
+        function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+        function money(v){ return v===null||v===undefined||v===''?'':('ZMW '+Number(v).toFixed(0)); }
+        function selectedArea(){ return areas.find(a=>String(a.id)===String(state.areaId)); }
+
+        function loadNeighbourhoods(){
+            const sel=$('disc-neighbourhood'); const area=selectedArea();
+            sel.innerHTML='<option value="">Any neighbourhood</option>';
+            (area?.neighbourhoods||[]).forEach(n=>{
+                const o=document.createElement('option'); o.value=n.id; o.textContent=n.name; o.dataset.lat=n.lat; o.dataset.lng=n.lng; sel.appendChild(o);
+            });
+        }
+
+        function setPoint(lat,lng,label,zoom){
+            state.lat=Number(lat); state.lng=Number(lng); if(label) state.lastLabel=label;
+            if(state.marker) map.removeLayer(state.marker);
+            state.marker = window.L.circleMarker([state.lat,state.lng],{radius:8,color:'#287D1B',weight:2,fillColor:'#5FB84A',fillOpacity:0.9}).addTo(map).bindPopup(esc(label||'Selected location'));
+            if(state.areaCircle) map.removeLayer(state.areaCircle);
+            state.areaCircle = window.L.circle([state.lat,state.lng],{radius:state.radius*1000,color:'#287D1B',weight:1,fillColor:'#5FB84A',fillOpacity:0.08}).addTo(map);
+            map.setView([state.lat,state.lng], zoom||13);
+            fetchProviders();
+        }
+
+        function clearProviders(){
+            state.providerMarkers.forEach(m=>map.removeLayer(m)); state.providerMarkers=[];
+        }
+
+        function renderProviders(items,message){
+            const list=$('disc-list'); const empty=$('disc-empty'); const count=$('disc-count');
+            list.innerHTML=''; clearProviders();
+            count.textContent = items.length + (items.length===1?' provider':' providers');
+            if(message){ setStatus(message,true); }
+            if(!items.length){ empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            items.forEach(p=>{
+                const color = p.is_active_now ? '#287D1B' : '#64748b';
+                if(p.lat && p.lng){
+                    const m = window.L.circleMarker([p.lat,p.lng],{radius:7,color:color,weight:2,fillColor:p.is_active_now?'#8ED27A':'#cbd5e1',fillOpacity:0.9})
+                        .addTo(map).bindPopup(`<strong>${esc(p.name||'Provider')}</strong><br>${esc(p.headline||'Service provider')}<br>${p.distance_km!=null?esc(p.distance_km)+' km':''}`);
+                    state.providerMarkers.push(m);
+                }
+                const card=document.createElement('div');
+                card.className='rounded-2xl border border-slate-200 p-4 dark:border-slate-700';
+                const price = p.price_from!=null ? (money(p.price_from) + (p.price_to?(' - '+money(p.price_to)):'') + (p.pricing_unit?(' / '+esc(p.pricing_unit)):'') ) : 'Price on request';
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="truncate font-semibold text-slate-900 dark:text-white">${esc(p.name||'Provider')}</p>
+                                    <p class="text-xs text-slate-500">${esc(p.headline||'Service provider')}</p>
+                                </div>
+                                <span class="chip !min-h-0 px-2 py-1 text-[11px] ${p.is_active_now?'':'!bg-slate-100 !text-slate-600'}">${p.is_active_now?'Active now':'Offline'}</span>
+                            </div>
+                            <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                <span>? ${Number(p.rating||0).toFixed(1)} (${p.review_count||0})</span>
+                                <span>${p.distance_km!=null?esc(p.distance_km)+' km away':'Distance unavailable'}</span>
+                                <span>${p.jobs_completed||0} jobs</span>
+                            </div>
+                            <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${price}</p>
+                            <p class="mt-1 text-xs text-slate-500">${p.location_blurred?'Approximate location shown for privacy.':'Approximate service location.'}</p>
+                            <div class="mt-3 flex gap-2">
+                                <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
+                                <button type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs" data-focus="${p.id}">Show on map</button>
+                            </div>
+                        </div>
+                    </div>`;
+                card.querySelector('[data-focus]')?.addEventListener('click',()=>{ if(p.lat&&p.lng) map.setView([p.lat,p.lng],15); });
+                list.appendChild(card);
+            });
+        }
+
+        async function fetchProviders(){
+            if(state.lat==null||state.lng==null){ setStatus('Choose an area, search, or use your location.'); renderProviders([],null); return; }
+            setStatus('Loading providers?');
+            const params = new URLSearchParams({
+                lat:state.lat,lng:state.lng,radius_km:state.radius,
+                service_type_id:$('disc-type').value,segment_id:$('disc-segment').value,
+                min_rating:$('disc-min-rating').value,max_price:$('disc-max-price').value,
+                sort:$('disc-sort').value,include_offline:$('disc-offline').checked?'1':'0'
+            });
+            try{
+                const res = await fetch('/app/discover/providers?'+params.toString(),{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}});
+                const json = await res.json();
+                if(res.status===429){ setStatus(json.message||'Too many map searches. Please wait.',true); return; }
+                renderProviders((json.data)||[], json.message||null);
+                if(!json.message) setStatus('Showing providers near '+(state.lastLabel||'selected location')+'. Updates every 25 seconds.');
+            }catch(e){ setStatus('Could not load providers. Please try again.',true); }
+        }
+
+        let searchTimer=null;
+        async function geocode(q){
+            q=(q||'').trim(); if(q.length<2){ $('disc-results').classList.add('hidden'); return; }
+            const res = await fetch('/app/discover/geocode?q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});
+            const json = await res.json();
+            const box=$('disc-results'); box.innerHTML='';
+            (json.data||[]).forEach(r=>{
+                const li=document.createElement('li'); li.className='border-b border-slate-100 last:border-b-0 dark:border-slate-800';
+                const b=document.createElement('button'); b.type='button'; b.className='w-full px-4 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800'; b.textContent=r.label;
+                b.onclick=()=>{ box.classList.add('hidden'); state.lastLabel=r.label; maybeSetAreaFromPoint(r.lat,r.lng); setPoint(r.lat,r.lng,r.label,14); };
+                li.appendChild(b); box.appendChild(li);
+            });
+            box.classList.toggle('hidden', !(json.data||[]).length);
+        }
+
+        function maybeSetAreaFromPoint(lat,lng){
+            // pick nearest area center as a UX hint; backend still enforces real area bounds.
+            let best=null,bestD=1e9; areas.forEach(a=>{ const d=Math.hypot((a.center_lat-lat),(a.center_lng-lng)); if(d<bestD){bestD=d; best=a;} });
+            if(best){ state.areaId=best.id; $('disc-area').value=String(best.id); state.radius=Number(best.default_radius_km||10); state.maxRadius=Number(best.max_radius_km||30); loadNeighbourhoods(); $('disc-area-msg').textContent='Area: '+best.name+'. You can adjust by searching or dropping a pin.'; }
+        }
+
+        $('disc-search').addEventListener('input', (e)=>{ clearTimeout(searchTimer); searchTimer=setTimeout(()=>geocode(e.target.value), 450); });
+        $('disc-search-btn').addEventListener('click', ()=>geocode($('disc-search').value));
+        $('disc-use-location').addEventListener('click', ()=>{
+            if(!navigator.geolocation){ setStatus('Geolocation is not available in this browser.',true); return; }
+            setStatus('Getting your location?');
+            navigator.geolocation.getCurrentPosition(async (pos)=>{
+                const lat=pos.coords.latitude,lng=pos.coords.longitude;
+                try{ const r=await fetch(`/app/discover/reverse?lat=${lat}&lng=${lng}`,{headers:{'Accept':'application/json'}}); const j=await r.json(); state.lastLabel=j.data?.label||'Your location'; }catch(e){ state.lastLabel='Your location'; }
+                maybeSetAreaFromPoint(lat,lng); setPoint(lat,lng,state.lastLabel,14);
+            }, ()=>setStatus('Location permission was denied. Search an area or drop a pin.',true), {enableHighAccuracy:true,timeout:10000});
+        });
+        $('disc-pin-mode').addEventListener('click', ()=>{ state.pinMode=!state.pinMode; $('disc-pin-mode').classList.toggle('brand-soft', state.pinMode); setStatus(state.pinMode?'Tap the map to drop a pin.':'Pin mode off.'); });
+        map.on('click', async (e)=>{ if(!state.pinMode) return; state.pinMode=false; $('disc-pin-mode').classList.remove('brand-soft'); const {lat,lng}=e.latlng; try{ const r=await fetch(`/app/discover/reverse?lat=${lat}&lng=${lng}`,{headers:{'Accept':'application/json'}}); const j=await r.json(); state.lastLabel=j.data?.label||'Dropped pin'; }catch(err){ state.lastLabel='Dropped pin'; } maybeSetAreaFromPoint(lat,lng); setPoint(lat,lng,state.lastLabel,map.getZoom()); });
+        $('disc-area').addEventListener('change',(e)=>{
+            const opt=e.target.selectedOptions[0]; state.areaId=e.target.value||null;
+            if(opt && opt.dataset.lat){ state.radius=Number(opt.dataset.radius||10); state.maxRadius=Number(opt.dataset.max||30); loadNeighbourhoods(); $('disc-area-msg').textContent='Showing providers around '+opt.textContent+'.'; setPoint(opt.dataset.lat,opt.dataset.lng,opt.textContent,12); }
+            else { loadNeighbourhoods(); }
+        });
+        $('disc-neighbourhood').addEventListener('change',(e)=>{ const opt=e.target.selectedOptions[0]; if(opt && opt.dataset.lat){ state.lastLabel=opt.textContent; setPoint(opt.dataset.lat,opt.dataset.lng,opt.textContent,14);} });
+        ['disc-segment','disc-type','disc-max-price','disc-min-rating','disc-sort','disc-offline'].forEach(id=>$(id).addEventListener('change', fetchProviders));
+        $('disc-segment').addEventListener('change', ()=>{
+            const seg=$('disc-segment').value; const type=$('disc-type');
+            Array.from(type.options).forEach((o,i)=>{ if(i===0) return; const ok=!seg || String(o.dataset.segment)===String(seg); o.hidden=!ok; if(!ok && o.selected) type.value=''; });
+        });
+        $('disc-refresh').addEventListener('click', fetchProviders);
+
+        const params = new URLSearchParams(location.search);
+        if(params.get('lat') && params.get('lng')){ state.lastLabel=params.get('address')||'Selected location'; maybeSetAreaFromPoint(parseFloat(params.get('lat')),parseFloat(params.get('lng'))); setPoint(parseFloat(params.get('lat')),parseFloat(params.get('lng')), state.lastLabel, 14); }
+        else if(areas[0]){ $('disc-area').value=String(areas[0].id); state.areaId=areas[0].id; state.radius=Number(areas[0].default_radius_km||10); state.maxRadius=Number(areas[0].max_radius_km||30); loadNeighbourhoods(); setPoint(areas[0].center_lat, areas[0].center_lng, areas[0].name, 12); $('disc-area-msg').textContent='Default area: '+areas[0].name+'. Move the pin for exact location.'; }
+        state.timer = setInterval(fetchProviders, 25000);
+        document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ clearInterval(state.timer); } else { fetchProviders(); state.timer=setInterval(fetchProviders,25000); } });
+    })();
+    </script>
+@endcomponent

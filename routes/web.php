@@ -1591,6 +1591,13 @@ Route::get('/app/requests/new', function () { return view('web.app.request-creat
 Route::get('/app/requests/{id}', function ($id) { return view('web.app.request-show', ['requestId' => $id]); })->name('web.requests.show');
 Route::get('/app/requests/{id}/edit', function ($id) { return view('web.app.request-edit', ['requestId' => $id]); })->name('web.requests.edit');
 
+Route::get('/app/discover', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'index'])->name('web.discover');
+Route::get('/app/discover/providers', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'providers'])->name('web.discover.providers');
+Route::get('/app/discover/service-areas', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'serviceAreas'])->name('web.discover.service-areas');
+Route::get('/app/discover/geocode', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'geocode'])->name('web.discover.geocode');
+Route::get('/app/discover/reverse', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'reverse'])->name('web.discover.reverse');
+
+
 Route::get('/offline', function () {
     return view('web.offline');
 })->name('web.offline');
