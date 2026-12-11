@@ -85,13 +85,17 @@ class ProviderDiscoveryService
             if ($maxPrice !== null && $price['from'] !== null && $price['from'] > $maxPrice) continue;
 
             $public = $this->presence->publicLocation($driver);
+            $reviewCount = (int) ($driver->total_rating ?? 0);
+            $jobs = (int) ($driver->total_trips ?? 0);
+            $badge = $this->badgeFor($driver, $rating, $reviewCount, $jobs);
+            $reliability = $driver->provider_reliability_score !== null ? (float)$driver->provider_reliability_score : null;
             $results[] = [
                 'id' => $driver->id,
                 'name' => trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? '')),
                 'photo' => $driver->profile_image ? get_image($driver->profile_image,'driver',$driver->merchant_id) : null,
                 'rating' => $rating,
-                'review_count' => (int) ($driver->total_rating ?? 0),
-                'jobs_completed' => (int) ($driver->total_trips ?? 0),
+                'review_count' => $reviewCount,
+                'jobs_completed' => $jobs,
                 'distance_km' => $distance !== null ? round($distance, 2) : null,
                 'lat' => $public['lat'],
                 'lng' => $public['lng'],
@@ -103,7 +107,12 @@ class ProviderDiscoveryService
                 'price_to' => $price['to'],
                 'pricing_unit' => $price['unit'],
                 'currency' => 'ZMW',
-                'headline' => $price['headline'],
+                'headline' => $price['headline'] ?: ($driver->provider_headline ?? null),
+                'bio' => $driver->provider_bio ?? null,
+                'badge' => $badge,
+                'reliability' => $reliability,
+                'verified' => !empty($driver->provider_verified_badge) || ((int)($driver->driver_admin_status ?? 0) === 1),
+                'member_since' => optional($driver->created_at)->format('M Y'),
             ];
         }
         usort($results, function($a,$b) use ($sort) {
@@ -116,6 +125,16 @@ class ProviderDiscoveryService
             'providers' => $results,
             'message' => null,
         ];
+    }
+
+    private function badgeFor(Driver $driver, float $rating, int $reviewCount, int $jobs): ?string
+    {
+        $joined = $driver->created_at ?? null;
+        $isNew = $joined && now()->diffInDays($joined) <= 30;
+        if (!empty($driver->provider_verified_badge) || ((int)($driver->driver_admin_status ?? 0) === 1 && $rating >= 4.5 && $jobs >= 10)) return 'Trusted';
+        if ($rating >= 4.7 && $reviewCount >= 10) return 'Top Rated';
+        if ($isNew) return 'New';
+        return null;
     }
 
     private function priceForDriver(Driver $driver, ?int $segmentId, ?int $serviceTypeId): array

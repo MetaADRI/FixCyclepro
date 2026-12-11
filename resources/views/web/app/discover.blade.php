@@ -81,6 +81,10 @@
                             </label>
                         </div>
                     </div>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button id="disc-view-list" type="button" class="btn-primary !min-h-0 px-3 py-2 text-xs">List</button>
+                        <button id="disc-view-swipe" type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs">Swipe</button>
+                    </div>
                     <p id="disc-status" class="text-xs text-slate-500">Choose an area or use your location to see providers.</p>
                 </div>
             </div>
@@ -95,14 +99,54 @@
                             <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Providers</h2>
                             <p id="disc-count" class="text-sm text-slate-500">0 providers</p>
                         </div>
-                        <button id="disc-refresh" type="button" class="btn-ghost text-sm">Refresh</button>
+                        <div class="flex items-center gap-2">
+                            <button id="disc-refresh" type="button" class="btn-ghost text-sm">Refresh</button>
+                        </div>
                     </div>
                     <div id="disc-empty" class="mt-4 hidden rounded-2xl border border-dashed border-slate-300 p-5 text-center dark:border-slate-700">
                         <p class="font-semibold text-slate-900 dark:text-white">No providers yet in this area</p>
                         <p class="mt-1 text-sm text-slate-500">Be the first to offer this service and get early customers.</p>
-                        <a href="/provider/register" class="btn-primary mt-4">Register as a provider</a>
+                        <div class="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
+                            <a href="/provider/register" class="btn-primary">Register as a provider</a>
+                            <button type="button" id="disc-expand-radius" class="btn-ghost">Try larger radius</button>
+                        </div>
                     </div>
                     <div id="disc-list" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-2"></div>
+                    <div id="disc-swipe" class="mt-4 hidden">
+                        <p class="mb-2 text-xs text-slate-500">Showing active providers within your selected radius.</p>
+                        <div id="swipe-stack" class="relative mx-auto h-[420px] max-w-md select-none touch-none"></div>
+                        <div id="swipe-profile" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/40 p-4 sm:items-center">
+                            <div class="w-full max-w-lg rounded-3xl bg-white p-5 shadow-lifted dark:bg-slate-900">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p id="sp-name" class="text-lg font-extrabold text-slate-900 dark:text-white"></p>
+                                        <p id="sp-headline" class="text-sm text-slate-500"></p>
+                                    </div>
+                                    <button type="button" id="sp-close" class="btn-ghost !min-h-0 px-3 py-2 text-sm">Close</button>
+                                </div>
+                                <div id="sp-body" class="mt-4 space-y-3 text-sm text-slate-700 dark:text-slate-200"></div>
+                                <div class="mt-5 flex gap-2">
+                                    <a id="sp-engage" href="#" class="btn-primary flex-1 text-center">Engage</a>
+                                    <button type="button" id="sp-shortlist" class="btn-ghost flex-1">Add to shortlist</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center justify-center gap-3">
+                            <button type="button" id="swipe-no" class="btn-ghost h-12 w-12 !min-h-0 !p-0 rounded-full text-lg" aria-label="Skip">?</button>
+                            <button type="button" id="swipe-undo" class="btn-ghost !min-h-0 px-4 py-2 text-sm">Undo</button>
+                            <button type="button" id="swipe-yes" class="btn-primary h-12 w-12 !min-h-0 !p-0 rounded-full text-lg" aria-label="Interested">?</button>
+                        </div>
+                        <p class="mt-2 text-center text-xs text-slate-500">Swipe right to shortlist, left to skip. Tap card for details. Arrow keys work too.</p>
+                        <div id="swipe-end" class="mt-4 hidden rounded-2xl border border-dashed border-slate-300 p-5 text-center dark:border-slate-700">
+                            <p class="font-semibold text-slate-900 dark:text-white">No more providers nearby</p>
+                            <p class="mt-1 text-sm text-slate-500">Try a larger radius or switch back to map/list.</p>
+                            <button type="button" id="swipe-larger-radius" class="btn-ghost mt-3">Use larger radius</button>
+                        </div>
+                        <div id="swipe-shortlist" class="mt-4 hidden">
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white">Shortlist</p>
+                            <div id="swipe-shortlist-list" class="mt-2 flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -146,11 +190,137 @@
             state.providerMarkers.forEach(m=>map.removeLayer(m)); state.providerMarkers=[];
         }
 
+        function providerPrice(p){
+            return p.price_from!=null ? (money(p.price_from) + (p.price_to?(' - '+money(p.price_to)):'') + (p.pricing_unit?(' / '+esc(p.pricing_unit)):'') ) : 'Price on request';
+        }
+        function badgeHtml(p){
+            if(!p.badge && !p.verified) return '';
+            const b = p.badge || 'Verified';
+            return `<span class="chip !min-h-0 px-2 py-1 text-[11px]">${esc(b)}</span>`;
+        }
+
+        const swipe = {items:[],index:0,history:[],shortlist:[],mode:'list'};
+        function setView(mode){
+            swipe.mode=mode;
+            $('disc-list').classList.toggle('hidden', mode!=='list');
+            $('disc-swipe').classList.toggle('hidden', mode!=='swipe');
+            $('disc-view-list').className = (mode==='list'?'btn-primary':'btn-ghost')+' !min-h-0 px-3 py-2 text-xs';
+            $('disc-view-swipe').className = (mode==='swipe'?'btn-primary':'btn-ghost')+' !min-h-0 px-3 py-2 text-xs';
+            if(mode==='swipe') renderSwipe();
+        }
+        function renderShortlist(){
+            const wrap=$('swipe-shortlist'); const list=$('swipe-shortlist-list'); list.innerHTML='';
+            if(!swipe.shortlist.length){ wrap.classList.add('hidden'); return; }
+            wrap.classList.remove('hidden');
+            swipe.shortlist.forEach(p=>{
+                const a=document.createElement('a');
+                a.href=`/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
+                a.className='chip !min-h-0 px-3 py-1 text-xs';
+                a.textContent = (p.name||'Provider') + ' ? Engage';
+                list.appendChild(a);
+            });
+        }
+        function currentSwipe(){ return swipe.items[swipe.index]; }
+        function renderSwipe(){
+            const stack=$('swipe-stack'); stack.innerHTML='';
+            const remaining = swipe.items.slice(swipe.index, swipe.index+3).reverse();
+            $('swipe-end').classList.toggle('hidden', !(swipe.items.length && swipe.index >= swipe.items.length));
+            remaining.forEach((p,idx)=>{
+                const top = (idx === remaining.length-1);
+                const card=document.createElement('div');
+                card.className='absolute inset-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-lifted dark:border-slate-700 dark:bg-slate-900';
+                card.style.transition='transform .2s ease, opacity .2s ease';
+                card.style.transform=`translateY(${(remaining.length-1-idx)*8}px) scale(${1-(remaining.length-1-idx)*0.03})`;
+                card.dataset.pid=p.id;
+                const photo = p.photo ? `<img src="${esc(p.photo)}" alt="" class="h-16 w-16 rounded-2xl object-cover bg-slate-100">` : `<div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-xl font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>`;
+                card.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        ${photo}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="truncate text-lg font-extrabold text-slate-900 dark:text-white">${esc(p.name||'Provider')}</p>
+                                    <p class="text-sm text-slate-500">${esc(p.headline||'Service provider')}</p>
+                                </div>
+                                ${badgeHtml(p)}
+                            </div>
+                            <div class="mt-2 flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">
+                                <span class="chip !min-h-0 px-2 py-1 text-[11px]">? ${Number(p.rating||0).toFixed(1)} (${p.review_count||0})</span>
+                                <span class="chip !min-h-0 px-2 py-1 text-[11px]">${p.distance_km!=null?esc(p.distance_km)+' km':'Nearby'}</span>
+                                <span class="chip !min-h-0 px-2 py-1 text-[11px]">${p.jobs_completed||0} jobs</span>
+                                ${p.reliability!=null?`<span class="chip !min-h-0 px-2 py-1 text-[11px]">${Math.round(p.reliability)}% reliable</span>`:''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-5 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
+                        <p class="text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
+                        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">${esc(p.bio || 'Trusted local provider. Request service to share job details and contact after engagement.')}</p>
+                        <p class="mt-2 text-xs text-slate-500">${p.verified?'Verified provider ? ':''}${p.member_since?('Member since '+esc(p.member_since)+' ? '):''}${p.is_active_now?'Active now':'Offline'}</p>
+                        <p class="mt-1 text-xs text-slate-500">Approximate location shown for privacy.</p>
+                    </div>
+                    <div class="mt-5 grid grid-cols-2 gap-2">
+                        <a class="btn-primary text-sm" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Engage</a>
+                        <button type="button" class="btn-ghost text-sm" data-profile="${p.id}">Full profile</button>
+                    </div>
+                    <p class="mt-4 text-center text-xs text-slate-400">Tap for details ? swipe to decide</p>`;
+                card.querySelector('[data-profile]')?.addEventListener('click',(e)=>{ e.stopPropagation(); openProfile(p); });
+                
+                if(top) attachSwipe(card,p);
+                stack.appendChild(card);
+            });
+            renderShortlist();
+        }
+        function openProfile(p){
+            const modal=$('swipe-profile');
+            $('sp-name').textContent=p.name||'Provider';
+            $('sp-headline').textContent=p.headline||'Service provider';
+            $('sp-body').innerHTML = `
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <span class="chip !min-h-0 px-2 py-1 text-[11px]">? ${Number(p.rating||0).toFixed(1)} (${p.review_count||0})</span>
+                    <span class="chip !min-h-0 px-2 py-1 text-[11px]">${p.jobs_completed||0} jobs</span>
+                    <span class="chip !min-h-0 px-2 py-1 text-[11px]">${p.distance_km!=null?esc(p.distance_km)+' km away':'Distance unavailable'}</span>
+                    ${p.reliability!=null?`<span class="chip !min-h-0 px-2 py-1 text-[11px]">${Math.round(p.reliability)}% reliable</span>`:''}
+                    ${p.badge?`<span class="chip !min-h-0 px-2 py-1 text-[11px]">${esc(p.badge)}</span>`:''}
+                    <span class="chip !min-h-0 px-2 py-1 text-[11px] ${p.is_active_now?'':'!bg-slate-100 !text-slate-600'}">${p.is_active_now?'Active now':'Offline'}</span>
+                </div>
+                <p><span class="font-semibold">Price:</span> ${providerPrice(p)}</p>
+                <p><span class="font-semibold">About:</span> ${esc(p.bio || 'Trusted local provider.')}</p>
+                <p><span class="font-semibold">Service area:</span> ${esc(state.lastLabel||'Selected area')} (approximate location shown for privacy)</p>
+                <p class="text-xs text-slate-500">Public profile details (full reviews, client count, reliability breakdown) are expanded in Part F. Contact details are shared after engagement (Part G).</p>`;
+            const engage = `/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
+            $('sp-engage').href = engage;
+            $('sp-shortlist').onclick = ()=>{ if(!swipe.shortlist.find(x=>x.id===p.id)) swipe.shortlist.push(p); renderShortlist(); modal.classList.add('hidden'); modal.classList.remove('flex'); setStatus((p.name||'Provider')+' added to shortlist.'); };
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        }
+        function swipeDecision(dir){
+            const p=currentSwipe(); if(!p) return;
+            swipe.history.push({p,index:swipe.index,dir});
+            if(dir==='right'){ if(!swipe.shortlist.find(x=>x.id===p.id)) swipe.shortlist.push(p); }
+            swipe.index++;
+            renderSwipe();
+            if(dir==='right'){ setStatus(`${p.name||'Provider'} added to shortlist.`); openProfile(p); }
+        }
+        function swipeUndo(){
+            const last=swipe.history.pop(); if(!last) return;
+            swipe.index = last.index;
+            if(last.dir==='right') swipe.shortlist = swipe.shortlist.filter(x=>x.id!==last.p.id);
+            renderSwipe();
+        }
+        function attachSwipe(card,p){
+            let startX=0,startY=0,dx=0,dy=0,dragging=false,moved=false;
+            const onDown=(e)=>{ if(e.target.closest('button,a')) return; dragging=true; moved=false; startX=e.clientX; startY=e.clientY; dx=0; dy=0; card.setPointerCapture?.(e.pointerId); card.style.transition='none'; };
+            const onMove=(e)=>{ if(!dragging) return; dx=e.clientX-startX; dy=e.clientY-startY; if(Math.abs(dx)>6||Math.abs(dy)>6) moved=true; card.style.transform=`translate(${dx}px, ${dy}px) rotate(${dx*0.06}deg)`; card.style.opacity=String(Math.max(0.55, 1-Math.abs(dx)/400)); };
+            const onUp=()=>{ if(!dragging) return; dragging=false; card.style.transition='transform .2s ease, opacity .2s ease'; if(Math.abs(dx)>90 && Math.abs(dx)>Math.abs(dy)){ const dir=dx>0?'right':'left'; card.style.transform=`translate(${dx>0?500:-500}px, ${dy}px) rotate(${dx*0.08}deg)`; card.style.opacity='0'; setTimeout(()=>swipeDecision(dir),140); } else { card.style.transform=''; card.style.opacity='1'; if(!moved) openProfile(p); } };
+            card.addEventListener('pointerdown',onDown); card.addEventListener('pointermove',onMove); card.addEventListener('pointerup',onUp); card.addEventListener('pointercancel',onUp);
+        }
+
         function renderProviders(items,message){
             const list=$('disc-list'); const empty=$('disc-empty'); const count=$('disc-count');
             list.innerHTML=''; clearProviders();
             count.textContent = items.length + (items.length===1?' provider':' providers');
             if(message){ setStatus(message,true); }
+            swipe.items = (items || []).filter(p=>p.is_active_now); if(swipe.index>swipe.items.length) swipe.index=0;
+            renderSwipe();
             if(!items.length){ empty.classList.remove('hidden'); return; }
             empty.classList.add('hidden');
             items.forEach(p=>{
@@ -162,24 +332,27 @@
                 }
                 const card=document.createElement('div');
                 card.className='rounded-2xl border border-slate-200 p-4 dark:border-slate-700';
-                const price = p.price_from!=null ? (money(p.price_from) + (p.price_to?(' - '+money(p.price_to)):'') + (p.pricing_unit?(' / '+esc(p.pricing_unit)):'') ) : 'Price on request';
                 card.innerHTML = `
                     <div class="flex items-start gap-3">
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>
+                        ${p.photo ? `<img src="${esc(p.photo)}" alt="" class="h-11 w-11 rounded-full object-cover bg-slate-100">` : `<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>`}
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <p class="truncate font-semibold text-slate-900 dark:text-white">${esc(p.name||'Provider')}</p>
                                     <p class="text-xs text-slate-500">${esc(p.headline||'Service provider')}</p>
                                 </div>
-                                <span class="chip !min-h-0 px-2 py-1 text-[11px] ${p.is_active_now?'':'!bg-slate-100 !text-slate-600'}">${p.is_active_now?'Active now':'Offline'}</span>
+                                <div class="flex flex-col items-end gap-1">
+                                    <span class="chip !min-h-0 px-2 py-1 text-[11px] ${p.is_active_now?'':'!bg-slate-100 !text-slate-600'}">${p.is_active_now?'Active now':'Offline'}</span>
+                                    ${badgeHtml(p)}
+                                </div>
                             </div>
                             <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                                 <span>? ${Number(p.rating||0).toFixed(1)} (${p.review_count||0})</span>
                                 <span>${p.distance_km!=null?esc(p.distance_km)+' km away':'Distance unavailable'}</span>
                                 <span>${p.jobs_completed||0} jobs</span>
+                                ${p.reliability!=null?`<span>${Math.round(p.reliability)}% reliable</span>`:''}
                             </div>
-                            <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${price}</p>
+                            <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
                             <p class="mt-1 text-xs text-slate-500">${p.location_blurred?'Approximate location shown for privacy.':'Approximate service location.'}</p>
                             <div class="mt-3 flex gap-2">
                                 <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
@@ -256,6 +429,16 @@
             Array.from(type.options).forEach((o,i)=>{ if(i===0) return; const ok=!seg || String(o.dataset.segment)===String(seg); o.hidden=!ok; if(!ok && o.selected) type.value=''; });
         });
         $('disc-refresh').addEventListener('click', fetchProviders);
+        $('disc-view-list').addEventListener('click', ()=>setView('list'));
+        $('disc-view-swipe').addEventListener('click', ()=>setView('swipe'));
+        $('swipe-no').addEventListener('click', ()=>swipeDecision('left'));
+        $('swipe-yes').addEventListener('click', ()=>swipeDecision('right'));
+        $('swipe-undo').addEventListener('click', swipeUndo);
+        $('disc-expand-radius').addEventListener('click', ()=>{ state.radius=Math.min((state.radius||10)+10,state.maxRadius||30); if(state.lat&&state.lng&&state.areaCircle){ map.removeLayer(state.areaCircle); state.areaCircle=window.L.circle([state.lat,state.lng],{radius:state.radius*1000,color:'#287D1B',weight:1,fillColor:'#5FB84A',fillOpacity:0.08}).addTo(map);} fetchProviders(); });
+        $('swipe-larger-radius').addEventListener('click', ()=>{ state.radius=Math.min((state.radius||10)+10,state.maxRadius||30); fetchProviders(); });
+        $('sp-close').addEventListener('click', ()=>{ $('swipe-profile').classList.add('hidden'); $('swipe-profile').classList.remove('flex'); });
+        $('swipe-profile').addEventListener('click', (e)=>{ if(e.target && e.target.id==='swipe-profile'){ $('swipe-profile').classList.add('hidden'); $('swipe-profile').classList.remove('flex'); } });
+        document.addEventListener('keydown', (e)=>{ if(swipe.mode!=='swipe') return; if(e.key==='ArrowLeft') swipeDecision('left'); if(e.key==='ArrowRight') swipeDecision('right'); if(e.key==='ArrowUp') swipeDecision('right'); });
 
         const params = new URLSearchParams(location.search);
         if(params.get('lat') && params.get('lng')){ state.lastLabel=params.get('address')||'Selected location'; maybeSetAreaFromPoint(parseFloat(params.get('lat')),parseFloat(params.get('lng'))); setPoint(parseFloat(params.get('lat')),parseFloat(params.get('lng')), state.lastLabel, 14); }
