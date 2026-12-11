@@ -49,4 +49,16 @@ return [
 
     'provider_location_blur_meters' => (int) env('PROVIDER_LOCATION_BLUR_METERS', 150),
 
+    'map_tile_url' => env('MAP_TILE_URL', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'),
+
+    'map_tile_attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
+
+    'nominatim_base_url' => env('NOMINATIM_BASE_URL', 'https://nominatim.openstreetmap.org'),
+
+    'nominatim_country_codes' => env('NOMINATIM_COUNTRY_CODES', 'zm'),
+
+    'discovery_default_radius_km' => (float) env('DISCOVERY_DEFAULT_RADIUS_KM', 10),
+
+    'discovery_max_radius_km' => (float) env('DISCOVERY_MAX_RADIUS_KM', 30),
+
 ];
