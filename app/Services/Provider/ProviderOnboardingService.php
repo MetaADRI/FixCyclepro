@@ -39,12 +39,20 @@ class ProviderOnboardingService
                 'phoneNumber' => $driver->phoneNumber,
                 'provider_bio' => $driver->provider_bio,
                 'profile_image' => $driver->profile_image,
+                'provider_type' => Schema::hasColumn('drivers', 'provider_type') ? ($driver->provider_type ?: 'individual') : 'individual',
+                'provider_business_name' => Schema::hasColumn('drivers', 'provider_business_name') ? $driver->provider_business_name : null,
+                'provider_credentials_notes' => Schema::hasColumn('drivers', 'provider_credentials_notes') ? $driver->provider_credentials_notes : null,
+                'provider_credentials_file' => Schema::hasColumn('drivers', 'provider_credentials_file') ? $driver->provider_credentials_file : null,
             ],
             'services' => [
                 'segment_ids' => $driver->Segment()->pluck('segments.id')->map(fn ($id) => (int) $id)->all(),
                 'service_type_ids' => $driver->ServiceType()->pluck('service_types.id')->map(fn ($id) => (int) $id)->all(),
+                'service_rates' => $this->existingServiceRates($driver),
                 'custom_service_name' => null,
                 'custom_service_description' => null,
+                'custom_pricing_unit' => 'per_job',
+                'custom_price_from' => null,
+                'custom_price_to' => null,
             ],
             'location' => [
                 'provider_service_lat' => $driver->provider_service_lat,
@@ -60,6 +68,24 @@ class ProviderOnboardingService
                 'vehicle_color' => null,
             ],
         ];
+    }
+
+    private function existingServiceRates(Driver $driver): array
+    {
+        if (!Schema::hasTable('provider_service_offerings')) return [];
+        return ProviderServiceOffering::query()
+            ->where('driver_id', $driver->id)
+            ->where('is_custom', false)
+            ->whereNotNull('service_type_id')
+            ->get()
+            ->mapWithKeys(function ($o) {
+                return [(string) $o->service_type_id => [
+                    'pricing_unit' => $o->pricing_unit ?: ($o->pricing_mode ?: 'per_job'),
+                    'price_from' => $o->price_from ?? $o->price_amount,
+                    'price_to' => $o->price_to,
+                    'description' => $o->description,
+                ]];
+            })->all();
     }
 
     public function defaultAvailability(): array
@@ -244,6 +270,13 @@ class ProviderOnboardingService
         if (!empty($basic['email'])) $driver->email = $basic['email'];
         if (!empty($basic['phoneNumber'])) $driver->phoneNumber = $basic['phoneNumber'];
         if (array_key_exists('provider_bio', $basic)) $driver->provider_bio = $basic['provider_bio'];
+        if (array_key_exists('provider_type', $basic) && Schema::hasColumn('drivers', 'provider_type')) $driver->provider_type = $basic['provider_type'] ?: 'individual';
+        if (array_key_exists('provider_business_name', $basic) && Schema::hasColumn('drivers', 'provider_business_name')) $driver->provider_business_name = $basic['provider_business_name'];
+        if (array_key_exists('provider_credentials_notes', $basic) && Schema::hasColumn('drivers', 'provider_credentials_notes')) $driver->provider_credentials_notes = $basic['provider_credentials_notes'];
+        if (!empty($basic['provider_credentials_file']) && Schema::hasColumn('drivers', 'provider_credentials_file')) {
+            $driver->provider_credentials_file = $basic['provider_credentials_file'];
+            if (Schema::hasColumn('drivers', 'provider_credentials_status')) $driver->provider_credentials_status = 'pending_review';
+        }
         if (Schema::hasColumn('drivers', 'provider_profile_completeness')) $driver->provider_profile_completeness = $completeness;
         if (Schema::hasColumn('drivers', 'provider_onboarding_status') && !$submitted) {
             $driver->provider_onboarding_status = $completeness >= 100 ? 'ready' : 'draft';
@@ -277,20 +310,61 @@ class ProviderOnboardingService
             $driver->ServiceType()->syncWithoutDetaching($sync);
         }
 
+        $rates = (array) data_get($payload, 'services.service_rates', []);
         foreach ($serviceTypeIds as $stId) {
             $st = ServiceType::find($stId);
             if (!$st) continue;
+            $rate = (array) ($rates[(string) $stId] ?? $rates[$stId] ?? []);
+            $pricingUnit = $rate['pricing_unit'] ?? 'per_job';
+            $priceFrom = isset($rate['price_from']) && $rate['price_from'] !== '' ? (float) $rate['price_from'] : null;
+            $priceTo = isset($rate['price_to']) && $rate['price_to'] !== '' ? (float) $rate['price_to'] : null;
+            $attrs = [
+                'pricing_mode' => $pricingUnit,
+                'currency' => 'ZMW',
+                'is_active' => true,
+                'approval_status' => 'approved',
+                'description' => $rate['description'] ?? null,
+            ];
+            if (Schema::hasColumn('provider_service_offerings', 'pricing_unit')) $attrs['pricing_unit'] = $pricingUnit;
+            if (Schema::hasColumn('provider_service_offerings', 'price_from')) $attrs['price_from'] = $priceFrom;
+            if (Schema::hasColumn('provider_service_offerings', 'price_to')) $attrs['price_to'] = $priceTo;
+            if (Schema::hasColumn('provider_service_offerings', 'price_amount')) $attrs['price_amount'] = $priceFrom;
             ProviderServiceOffering::updateOrCreate(
                 ['driver_id' => $driver->id, 'segment_id' => $st->segment_id, 'service_type_id' => $st->id, 'is_custom' => false],
-                ['pricing_mode' => 'quote', 'currency' => 'ZMW', 'is_active' => true, 'approval_status' => 'approved']
+                $attrs
             );
         }
 
         $customName = trim((string) data_get($payload, 'services.custom_service_name'));
         if ($customName !== '') {
+            $customSegmentId = $segmentIds[0] ?? null;
+            $other = Segment::query()->whereRaw('upper(slag)=?', ['OTHER'])->first();
+            if ($other) $customSegmentId = $other->id;
+            $customRate = [
+                'pricing_unit' => data_get($payload, 'services.custom_pricing_unit', 'per_job'),
+                'price_from' => data_get($payload, 'services.custom_price_from'),
+                'price_to' => data_get($payload, 'services.custom_price_to'),
+            ];
             ProviderCustomServiceRequest::firstOrCreate(
-                ['driver_id' => $driver->id, 'requested_name' => $customName, 'status' => 'pending'],
-                ['segment_id' => $segmentIds[0] ?? null, 'description' => data_get($payload, 'services.custom_service_description')]
+                ['driver_id' => $driver->id, 'requested_name' => $customName, 'status' => 'pending_review'],
+                ['segment_id' => $customSegmentId, 'description' => data_get($payload, 'services.custom_service_description')]
+            );
+            $offeringAttrs = [
+                'pricing_mode' => $customRate['pricing_unit'] ?: 'per_job',
+                'currency' => 'ZMW',
+                'is_active' => true,
+                'is_custom' => true,
+                'approval_status' => 'pending_review',
+                'custom_service_name' => $customName,
+                'description' => data_get($payload, 'services.custom_service_description'),
+            ];
+            if (Schema::hasColumn('provider_service_offerings', 'pricing_unit')) $offeringAttrs['pricing_unit'] = $customRate['pricing_unit'] ?: 'per_job';
+            if (Schema::hasColumn('provider_service_offerings', 'price_from')) $offeringAttrs['price_from'] = $customRate['price_from'] !== '' ? $customRate['price_from'] : null;
+            if (Schema::hasColumn('provider_service_offerings', 'price_to')) $offeringAttrs['price_to'] = $customRate['price_to'] !== '' ? $customRate['price_to'] : null;
+            if (Schema::hasColumn('provider_service_offerings', 'price_amount')) $offeringAttrs['price_amount'] = $customRate['price_from'] !== '' ? $customRate['price_from'] : null;
+            ProviderServiceOffering::updateOrCreate(
+                ['driver_id' => $driver->id, 'segment_id' => $customSegmentId, 'service_type_id' => null, 'is_custom' => true, 'custom_service_name' => $customName],
+                $offeringAttrs
             );
         }
 

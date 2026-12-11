@@ -38,13 +38,13 @@
                         <h2 class="text-2xl font-extrabold">Create your account</h2>
                     </div>
                 </div>
-                <p class="mt-1 text-sm text-slate-500">For electricians, plumbers, cleaners, and all other service providers. You’ll choose your service categories next.</p>
+                                <p class="mt-1 text-sm text-slate-500">For electricians, plumbers, cleaners, drivers, and all other service providers. Free to join. You'll choose your services and rates next.</p>
 
                 @if ($errors->any())
                     <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
                 @endif
 
-                <form method="POST" action="{{ route('provider.register.submit') }}" class="mt-6 space-y-4">
+                <form method="POST" action="{{ route('provider.register.submit') }}" class="mt-6 space-y-4" enctype="multipart/form-data">
                     @csrf
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
@@ -54,6 +54,19 @@
                         <div>
                             <label class="mb-1 block text-sm font-medium" for="last_name">Last name</label>
                             <input id="last_name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" class="input w-full" />
+                        </div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="provider_type">Provider type</label>
+                            <select id="provider_type" name="provider_type" class="input w-full">
+                                <option value="individual" @selected(old('provider_type','individual')==='individual')>Individual</option>
+                                <option value="business" @selected(old('provider_type')==='business')>Business</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium" for="provider_business_name">Business name (optional)</label>
+                            <input id="provider_business_name" name="provider_business_name" value="{{ old('provider_business_name') }}" class="input w-full" placeholder="If registering as a business" />
                         </div>
                     </div>
                     <div>
@@ -73,6 +86,13 @@
                             <label class="mb-1 block text-sm font-medium" for="password_confirmation">Confirm password</label>
                             <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" class="input w-full" />
                         </div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                        <label class="mb-1 block text-sm font-medium" for="provider_credentials_file">Credentials/certificates (optional)</label>
+                        <input id="provider_credentials_file" type="file" name="provider_credentials_file" class="block w-full text-sm" />
+                        <p class="mt-1 text-xs text-slate-500">Optional. Uploading can earn a Verified badge after review. Never required to register.</p>
+                        <label class="mt-2 mb-1 block text-sm font-medium" for="provider_credentials_notes">Credentials notes (optional)</label>
+                        <input id="provider_credentials_notes" name="provider_credentials_notes" value="{{ old('provider_credentials_notes') }}" class="input w-full" placeholder="License number, trade certificate, etc." />
                     </div>
                     <label class="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
                         <input type="checkbox" name="terms" value="1" class="mt-0.5" required>

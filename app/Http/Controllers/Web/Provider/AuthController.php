@@ -43,9 +43,13 @@ class AuthController extends Controller
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:191'],
             'last_name' => ['nullable', 'string', 'max:191'],
+            'provider_type' => ['nullable', 'string', 'in:individual,business'],
+            'provider_business_name' => ['nullable', 'string', 'max:191'],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['required', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'max:191', 'confirmed'],
+            'provider_credentials_file' => ['nullable', 'file', 'max:10240'],
+            'provider_credentials_notes' => ['nullable', 'string', 'max:1000'],
             'terms' => ['accepted'],
         ]);
 
@@ -107,6 +111,24 @@ class AuthController extends Controller
         }
         if (Schema::hasColumn('drivers', 'country_area_id') && $merchant->country_area_id) {
             $driver->country_area_id = $merchant->country_area_id;
+        }
+        if (Schema::hasColumn('drivers', 'provider_type')) {
+            $driver->provider_type = $data['provider_type'] ?? 'individual';
+        }
+        if (Schema::hasColumn('drivers', 'provider_business_name')) {
+            $driver->provider_business_name = $data['provider_business_name'] ?? null;
+        }
+        if (Schema::hasColumn('drivers', 'provider_credentials_notes')) {
+            $driver->provider_credentials_notes = $data['provider_credentials_notes'] ?? null;
+        }
+        if ($request->hasFile('provider_credentials_file') && Schema::hasColumn('drivers', 'provider_credentials_file')) {
+            $path = $request->file('provider_credentials_file')->store('provider_credentials/' . $merchant->id, 'public');
+            $driver->provider_credentials_file = $path;
+            if (Schema::hasColumn('drivers', 'provider_credentials_status')) {
+                $driver->provider_credentials_status = 'pending_review';
+            }
+        } elseif (Schema::hasColumn('drivers', 'provider_credentials_status')) {
+            $driver->provider_credentials_status = 'none';
         }
         $driver->save();
 

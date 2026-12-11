@@ -8,6 +8,10 @@ class ProviderCustomServiceRequest extends Model
 {
     protected $guarded = [];
 
+    protected $casts = [
+        'reviewed_at' => 'datetime',
+    ];
+
     public function driver()
     {
         return $this->belongsTo(Driver::class);

@@ -77,6 +77,10 @@ class OnboardingController extends Controller
                 'phoneNumber' => ['nullable','string','max:30'],
                 'provider_bio' => ['nullable','string','max:2000'],
                 'profile_image' => ['nullable','image','max:5120'],
+                'provider_type' => ['nullable','string','in:individual,business'],
+                'provider_business_name' => ['nullable','string','max:191'],
+                'provider_credentials_notes' => ['nullable','string','max:1000'],
+                'provider_credentials_file' => ['nullable','file','max:10240'],
             ]);
         }
         if ($step === 'services') {
@@ -85,11 +89,31 @@ class OnboardingController extends Controller
                 'segment_ids.*' => ['integer'],
                 'service_type_ids' => ['nullable','array'],
                 'service_type_ids.*' => ['integer'],
+                'service_rates' => ['nullable','array'],
+                'service_rates.*.pricing_unit' => ['nullable','string','max:20'],
+                'service_rates.*.price_from' => ['nullable','numeric','min:0'],
+                'service_rates.*.price_to' => ['nullable','numeric','min:0'],
+                'service_rates.*.description' => ['nullable','string','max:500'],
                 'custom_service_name' => ['nullable','string','max:191'],
                 'custom_service_description' => ['nullable','string','max:2000'],
+                'custom_pricing_unit' => ['nullable','string','max:20'],
+                'custom_price_from' => ['nullable','numeric','min:0'],
+                'custom_price_to' => ['nullable','numeric','min:0'],
             ]);
             $data['segment_ids'] = array_values(array_unique(array_map('intval', $data['segment_ids'])));
             $data['service_type_ids'] = array_values(array_unique(array_map('intval', $data['service_type_ids'] ?? [])));
+            $rates = [];
+            foreach ((array) ($data['service_rates'] ?? []) as $id => $rate) {
+                $id = (int) $id;
+                if ($id <= 0) continue;
+                $rates[$id] = [
+                    'pricing_unit' => $rate['pricing_unit'] ?? 'per_job',
+                    'price_from' => $rate['price_from'] ?? null,
+                    'price_to' => $rate['price_to'] ?? null,
+                    'description' => $rate['description'] ?? null,
+                ];
+            }
+            $data['service_rates'] = $rates;
             return $data;
         }
         if ($step === 'location') {
@@ -136,6 +160,10 @@ class OnboardingController extends Controller
                 $driver->save();
             }
             unset($data['profile_image_file']);
+        }
+        if ($step === 'basic_profile' && $request->hasFile('provider_credentials_file')) {
+            $path = $request->file('provider_credentials_file')->store('provider_credentials/' . $driver->merchant_id, 'public');
+            $data['provider_credentials_file'] = $path;
         }
         if ($step === 'vehicle_docs' && $request->hasFile('vehicle_document')) {
             $doc = $this->uploadImage('vehicle_document', 'vehicle_document', $driver->merchant_id);
