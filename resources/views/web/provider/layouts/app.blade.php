@@ -31,6 +31,7 @@
                 <a href="{{ route('provider.dashboard') }}" class="nav-item {{ request()->routeIs('provider.dashboard') ? 'nav-item-active' : '' }}">Dashboard</a>
                 <a href="{{ route('provider.requests.index') }}" class="nav-item {{ request()->routeIs('provider.requests.*') ? 'nav-item-active' : '' }}">Requests</a>
                 <a href="{{ route('provider.jobs.index') }}" class="nav-item {{ request()->routeIs('provider.jobs.*') ? 'nav-item-active' : '' }}">Jobs</a>
+                <a href="{{ route('provider.engagements.index') }}" class="nav-item {{ request()->routeIs('provider.engagements.*') ? 'nav-item-active' : '' }}">Engagements</a>
                 <a href="{{ route('provider.onboarding.index') }}" class="nav-item {{ request()->routeIs('provider.onboarding.*') ? 'nav-item-active' : '' }}">Onboarding</a>
             </nav>
             <div class="p-4 border-t border-slate-200 dark:border-slate-700">
@@ -59,6 +60,7 @@
                         </form>
                         <a href="{{ route('provider.requests.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.requests.*') ? 'text-brand-600' : '' }}">Requests</a>
                         <a href="{{ route('provider.jobs.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.jobs.*') ? 'text-brand-600' : '' }}">Jobs</a>
+                        <a href="{{ route('provider.engagements.index') }}" class="btn-ghost !min-h-0 h-10 px-3 text-xs lg:hidden {{ request()->routeIs('provider.engagements.*') ? 'text-brand-600' : '' }}">Engagements</a>
                         <form method="POST" action="{{ route('provider.logout') }}" class="lg:hidden">
                             @csrf
                             <button type="submit" class="btn-ghost !min-h-0 h-10 px-3 text-xs">Sign out</button>

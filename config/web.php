@@ -61,4 +61,14 @@ return [
 
     'discovery_max_radius_km' => (float) env('DISCOVERY_MAX_RADIUS_KM', 30),
 
+    'engagement_daily_limit' => (int) env('WEB_ENGAGEMENT_DAILY_LIMIT', 10),
+
+    'engagement_verified_phone_signup_status' => (int) env('WEB_ENGAGEMENT_VERIFIED_PHONE_SIGNUP_STATUS', 2),
+
+    'engagement_require_verified_phone' => filter_var(env('WEB_ENGAGEMENT_REQUIRE_VERIFIED_PHONE', true), FILTER_VALIDATE_BOOLEAN),
+
+    'engagement_arrival_radius_meters' => (int) env('WEB_ENGAGEMENT_ARRIVAL_RADIUS_METERS', 300),
+
+    'engagement_eta_max_minutes' => (int) env('WEB_ENGAGEMENT_ETA_MAX_MINUTES', 240),
+
 ];

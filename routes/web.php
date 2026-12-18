@@ -1597,6 +1597,9 @@ Route::get('/app/discover/service-areas', [\App\Http\Controllers\Web\Customer\Pr
 Route::get('/app/discover/geocode', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'geocode'])->name('web.discover.geocode');
 Route::get('/app/discover/reverse', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'reverse'])->name('web.discover.reverse');
 Route::get('/app/providers/{id}', [\App\Http\Controllers\Web\Customer\ProviderProfileController::class, 'show'])->name('web.providers.show');
+Route::get('/app/engagements', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'index'])->name('web.engagements.index');
+Route::get('/app/engagements/new', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'create'])->name('web.engagements.create');
+Route::get('/app/engagements/{id}', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'show'])->name('web.engagements.show');
 
 
 Route::get('/offline', function () {
@@ -1625,6 +1628,12 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/jobs/{id}', [\App\Http\Controllers\Web\Provider\JobsController::class, 'show'])->name('jobs.show');
         Route::post('/jobs/{id}/status', [\App\Http\Controllers\Web\Provider\JobsController::class, 'status'])->name('jobs.status');
         Route::post('/jobs/{id}/cancel', [\App\Http\Controllers\Web\Provider\JobsController::class, 'cancel'])->name('jobs.cancel');
+        Route::get('/engagements', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'index'])->name('engagements.index');
+        Route::get('/engagements/suggestions/{id}', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'suggestions'])->name('engagements.suggestions');
+        Route::post('/engagements/notifications/{id}/read', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'markNotificationRead'])->name('engagements.notifications.read');
+        Route::get('/engagements/{id}', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'show'])->name('engagements.show');
+        Route::post('/engagements/{id}/respond', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'respond'])->name('engagements.respond');
+        Route::post('/engagements/{id}/status', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'status'])->name('engagements.status');
         Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
         Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');

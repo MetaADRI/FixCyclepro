@@ -139,21 +139,30 @@ class ProviderProfileService
     private function services(int $driverId): array
     {
         if (!Schema::hasTable('provider_service_offerings')) return [];
-        $rows = DB::table('provider_service_offerings as o')
-            ->leftJoin('service_types as st','st.id','=','o.service_type_id')
-            ->leftJoin('segments as s','s.id','=','o.segment_id')
-            ->where('o.driver_id',$driverId)
-            ->where(function($q){ $q->where('o.is_active',true)->orWhereNull('o.is_active'); })
-            ->orderBy('o.id')
-            ->get(['o.custom_service_name','o.price_from','o.price_to','o.price_amount','o.pricing_unit','o.pricing_mode','st.serviceName as service_name','s.name as segment_name']);
+        $q = DB::table('provider_service_offerings as o')->where('o.driver_id',$driverId)
+            ->where(function($q){ $q->where('o.is_active',true)->orWhereNull('o.is_active'); });
+        $select = ['o.id','o.service_type_id','o.segment_id','o.custom_service_name','o.pricing_mode'];
+        if (Schema::hasColumn('provider_service_offerings','price_amount')) $select[] = 'o.price_amount';
+        else $select[] = DB::raw('null as price_amount');
+        if (Schema::hasColumn('provider_service_offerings','currency')) $select[] = 'o.currency';
+        else $select[] = DB::raw("null as currency");
+        if (Schema::hasTable('service_types') && Schema::hasColumn('service_types','serviceName')) { $q->leftJoin('service_types as st','st.id','=','o.service_type_id'); $select[] = 'st.serviceName as service_name'; }
+        else { $select[] = DB::raw("null as service_name"); }
+        if (Schema::hasTable('segments')) { $q->leftJoin('segments as s','s.id','=','o.segment_id'); $select[] = 's.name as segment_name'; }
+        else { $select[] = DB::raw("null as segment_name"); }
+        $rows = $q->orderBy('o.id')->get($select);
         return $rows->map(function($r){
-            $from = $r->price_from ?? $r->price_amount ?? null;
-            $to = $r->price_to ?? null;
+            $price = $r->price_amount !== null ? (float)$r->price_amount : null;
             return [
+                'id' => (int)$r->id,
+                'service_type_id' => $r->service_type_id !== null ? (int)$r->service_type_id : null,
+                'segment_id' => $r->segment_id !== null ? (int)$r->segment_id : null,
                 'name' => $r->service_name ?: ($r->custom_service_name ?: ($r->segment_name ?: 'Service')),
-                'price_from' => $from !== null ? (float)$from : null,
-                'price_to' => $to !== null ? (float)$to : null,
-                'unit' => $r->pricing_unit ?: $r->pricing_mode ?: null,
+                'custom_service_name' => $r->custom_service_name ?: null,
+                'price_from' => $price,
+                'price_to' => null,
+                'unit' => $r->pricing_mode ?: null,
+                'currency' => $r->currency ?: 'ZMW',
             ];
         })->all();
     }

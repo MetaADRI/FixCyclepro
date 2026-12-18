@@ -1095,6 +1095,15 @@ Route::prefix('user')->group(function () {
             Route::post('/requests/{id}/bids', 'Api\Web\WebBidController@bids');
             Route::post('/requests/{id}/bids/{bidId}/choose', 'Api\Web\WebBidController@chooseBid');
             Route::post('/requests/{id}/confirm', 'Api\Web\WebBidController@confirm');
+
+            Route::post('/engagements', 'Api\Web\WebEngagementController@index');
+            Route::post('/engagements/create', 'Api\Web\WebEngagementController@create');
+            Route::post('/engagements/notifications', 'Api\Web\WebEngagementController@notifications');
+            Route::post('/engagements/notifications/{id}/read', 'Api\Web\WebEngagementController@markNotificationRead');
+            Route::post('/engagements/{id}', 'Api\Web\WebEngagementController@show');
+            Route::post('/engagements/{id}/contact', 'Api\Web\WebEngagementController@contact');
+            Route::post('/engagements/{id}/cancel', 'Api\Web\WebEngagementController@cancel');
+            Route::post('/engagements/{id}/confirm', 'Api\Web\WebEngagementController@confirm');
         });
 
         Route::post('/dpo-paygate-initiate', 'PaymentMethods\RandomPaymentController@dpoPaygateInitiate');

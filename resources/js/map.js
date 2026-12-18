@@ -54,6 +54,10 @@ export function createMap(el, { center, zoom = 14, onClick = null } = {}) {
     return map;
 }
 
+export function addMapPin(map, latlng, color = '#287D1B', label = '') {
+    return L.marker(latlng, { icon: makePin(color, label) }).addTo(map);
+}
+
 /* ---- Geocoding & reverse geocoding via OpenStreetMap (no API key) ---- */
 
 async function fetchJson(url, timeoutMs = 8000) {

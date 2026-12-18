@@ -105,8 +105,9 @@
                             </div>
                         @endforeach
                     </div>
-                    <a href="/app/requests/new?provider_id={{ urlencode($profile['id']) }}&segment_id={{ urlencode((string)($requestContext['segment_id'] ?? '')) }}&service_type_id={{ urlencode((string)($requestContext['service_type_id'] ?? '')) }}&lat={{ urlencode((string)($requestContext['lat'] ?? '')) }}&lng={{ urlencode((string)($requestContext['lng'] ?? '')) }}&address={{ urlencode((string)($requestContext['address'] ?? '')) }}" class="btn-primary mt-5 w-full text-center">Request / Engage</a>
-                    <p class="mt-2 text-xs text-slate-500">Contact details are shared after you engage (Part G).</p>
+                    <a href="/app/engagements/new?provider_id={{ urlencode($profile['id']) }}&segment_id={{ urlencode((string)($requestContext['segment_id'] ?? '')) }}&service_type_id={{ urlencode((string)($requestContext['service_type_id'] ?? '')) }}&lat={{ urlencode((string)($requestContext['lat'] ?? '')) }}&lng={{ urlencode((string)($requestContext['lng'] ?? '')) }}&address={{ urlencode((string)($requestContext['address'] ?? '')) }}" class="btn-primary mt-5 w-full text-center">Engage provider</a>
+                    <button type="button" id="profile-shortlist" class="btn-ghost mt-2 w-full">Add to shortlist</button>
+                    <p class="mt-2 text-xs text-slate-500">Contact details are shared after you engage.</p>
                 </div>
 
                 <div class="card p-5">
@@ -132,4 +133,21 @@
             </div>
         </div>
     </div>
+    <script>
+    (function(){
+        const provider = @json(['id' => $profile['id'] ?? null, 'name' => $profile['name'] ?? null, 'headline' => $profile['headline'] ?? null, 'photo' => $profile['photo'] ?? null]);
+        const button = document.getElementById('profile-shortlist');
+        if(!button || !provider.id) return;
+        let shortlist = [];
+        try{ shortlist = JSON.parse(localStorage.getItem('fixcycle_shortlist')||'[]'); if(!Array.isArray(shortlist)) shortlist=[]; }catch(e){ shortlist=[]; }
+        const saved = shortlist.some(p=>p && String(p.id)===String(provider.id));
+        button.textContent = saved ? 'Remove from shortlist' : 'Add to shortlist';
+        button.addEventListener('click', ()=>{
+            const exists = shortlist.some(p=>p && String(p.id)===String(provider.id));
+            shortlist = exists ? shortlist.filter(p=>String(p.id)!==String(provider.id)) : shortlist.concat([provider]);
+            localStorage.setItem('fixcycle_shortlist', JSON.stringify(shortlist));
+            button.textContent = exists ? 'Add to shortlist' : 'Remove from shortlist';
+        });
+    })();
+    </script>
 @endcomponent

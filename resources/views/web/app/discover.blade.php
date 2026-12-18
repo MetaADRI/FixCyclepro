@@ -198,8 +198,34 @@
             const b = p.badge || 'Verified';
             return `<span class="chip !min-h-0 px-2 py-1 text-[11px]">${esc(b)}</span>`;
         }
+        function engageUrl(p){
+            return `/app/engagements/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
+        }
 
         const swipe = {items:[],index:0,history:[],shortlist:[],mode:'list'};
+        function loadShortlist(){
+            try{
+                const raw=JSON.parse(localStorage.getItem('fixcycle_shortlist')||'[]');
+                swipe.shortlist=Array.isArray(raw)?raw.filter(p=>p&&p.id):[];
+            }catch(e){ swipe.shortlist=[]; }
+        }
+        function persistShortlist(){
+            try{ localStorage.setItem('fixcycle_shortlist', JSON.stringify(swipe.shortlist)); }catch(e){}
+        }
+        function shortlistProvider(p){
+            if(!p||!p.id) return;
+            if(!swipe.shortlist.find(x=>String(x.id)===String(p.id))){
+                swipe.shortlist.push({id:p.id,name:p.name,headline:p.headline,photo:p.photo});
+            }
+            persistShortlist();
+            renderShortlist();
+        }
+        function unshortlistProvider(p){
+            swipe.shortlist=swipe.shortlist.filter(x=>String(x.id)!==String(p.id));
+            persistShortlist();
+            renderShortlist();
+        }
+        loadShortlist();
         function setView(mode){
             swipe.mode=mode;
             $('disc-list').classList.toggle('hidden', mode!=='list');
@@ -214,7 +240,7 @@
             wrap.classList.remove('hidden');
             swipe.shortlist.forEach(p=>{
                 const a=document.createElement('a');
-                a.href=`/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
+                a.href=engageUrl(p);
                 a.className='chip !min-h-0 px-3 py-1 text-xs';
                 a.textContent = (p.name||'Provider') + ' ? Engage';
                 list.appendChild(a);
@@ -259,7 +285,7 @@
                         <p class="mt-1 text-xs text-slate-500">Approximate location shown for privacy.</p>
                     </div>
                     <div class="mt-5 grid grid-cols-2 gap-2">
-                        <a class="btn-primary text-sm" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Engage</a>
+                        <a class="btn-primary text-sm" href="${engageUrl(p)}">Engage</a>
                         <a class="btn-ghost text-sm" href="/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}">Full profile</a>
                     </div>
                     <p class="mt-4 text-center text-xs text-slate-400">Tap for details ? swipe to decide</p>`;
@@ -287,18 +313,20 @@
                 <p><span class="font-semibold">About:</span> ${esc(p.bio || 'Trusted local provider.')}</p>
                 <p><span class="font-semibold">Service area:</span> ${esc(state.lastLabel||'Selected area')} (approximate location shown for privacy)</p>
                 <p class="text-xs text-slate-500">Contact details are shared after engagement (Part G).</p>`;
-            const engage = `/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
-            const profile = `/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}`;
-            $('sp-engage').href = engage;
-            $('sp-shortlist').textContent = 'View full profile';
-            $('sp-shortlist').onclick = ()=>{ location.href = profile; };
-            $('sp-shortlist').onclick = ()=>{ if(!swipe.shortlist.find(x=>x.id===p.id)) swipe.shortlist.push(p); renderShortlist(); modal.classList.add('hidden'); modal.classList.remove('flex'); setStatus((p.name||'Provider')+' added to shortlist.'); };
+            $('sp-engage').href = engageUrl(p);
+            const saved = !!swipe.shortlist.find(x=>String(x.id)===String(p.id));
+            $('sp-shortlist').textContent = saved ? 'Remove from shortlist' : 'Add to shortlist';
+            $('sp-shortlist').onclick = ()=>{
+                if(saved) unshortlistProvider(p); else shortlistProvider(p);
+                modal.classList.add('hidden'); modal.classList.remove('flex');
+                setStatus((p.name||'Provider')+(saved?' removed from shortlist.':' added to shortlist.'));
+            };
             modal.classList.remove('hidden'); modal.classList.add('flex');
         }
         function swipeDecision(dir){
             const p=currentSwipe(); if(!p) return;
             swipe.history.push({p,index:swipe.index,dir});
-            if(dir==='right'){ if(!swipe.shortlist.find(x=>x.id===p.id)) swipe.shortlist.push(p); }
+            if(dir==='right'){ shortlistProvider(p); }
             swipe.index++;
             renderSwipe();
             if(dir==='right'){ setStatus(`${p.name||'Provider'} added to shortlist.`); openProfile(p); }
@@ -306,7 +334,7 @@
         function swipeUndo(){
             const last=swipe.history.pop(); if(!last) return;
             swipe.index = last.index;
-            if(last.dir==='right') swipe.shortlist = swipe.shortlist.filter(x=>x.id!==last.p.id);
+            if(last.dir==='right') unshortlistProvider(last.p);
             renderSwipe();
         }
         function attachSwipe(card,p){
@@ -358,8 +386,9 @@
                             <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
                             <p class="mt-1 text-xs text-slate-500">${p.location_blurred?'Approximate location shown for privacy.':'Approximate service location.'}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
-                                <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
+                                <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/engagements/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
                                 <a class="btn-ghost !min-h-0 px-3 py-2 text-xs" href="/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}">View profile</a>
+                                <button type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs" data-shortlist="${p.id}">Shortlist</button>
                                 <button type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs" data-focus="${p.id}">Show on map</button>
                             </div>
                         </div>
@@ -438,6 +467,13 @@
         $('swipe-no').addEventListener('click', ()=>swipeDecision('left'));
         $('swipe-yes').addEventListener('click', ()=>swipeDecision('right'));
         $('swipe-undo').addEventListener('click', swipeUndo);
+        $('disc-list').addEventListener('click', (e)=>{
+            const btn=e.target.closest('[data-shortlist]'); if(!btn) return;
+            const p=swipe.items.find(x=>String(x.id)===String(btn.dataset.shortlist));
+            if(!p) return;
+            shortlistProvider(p);
+            setStatus(`${p.name||'Provider'} added to shortlist.`);
+        });
         $('disc-expand-radius').addEventListener('click', ()=>{ state.radius=Math.min((state.radius||10)+10,state.maxRadius||30); if(state.lat&&state.lng&&state.areaCircle){ map.removeLayer(state.areaCircle); state.areaCircle=window.L.circle([state.lat,state.lng],{radius:state.radius*1000,color:'#287D1B',weight:1,fillColor:'#5FB84A',fillOpacity:0.08}).addTo(map);} fetchProviders(); });
         $('swipe-larger-radius').addEventListener('click', ()=>{ state.radius=Math.min((state.radius||10)+10,state.maxRadius||30); fetchProviders(); });
         $('sp-close').addEventListener('click', ()=>{ $('swipe-profile').classList.add('hidden'); $('swipe-profile').classList.remove('flex'); });

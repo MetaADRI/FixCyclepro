@@ -100,6 +100,10 @@
                                         <p class="truncate text-sm font-bold text-slate-900 dark:text-white" x-text="((user?.first_name || '') + ' ' + (user?.last_name || '')).trim() || 'Account'"></p>
                                         <p class="truncate text-xs text-slate-500" x-text="user?.email || ''"></p>
                                     </div>
+                                    <a href="/app/engagements" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                                        <svg class="h-4 w-4 text-slate-400" aria-hidden="true"><use href="#i-star"/></svg>
+                                        Engagements
+                                    </a>
                                     <a href="/app/profile" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                                         <svg class="h-4 w-4 text-slate-400" aria-hidden="true"><use href="#i-profile"/></svg>
                                         Profile
@@ -124,7 +128,7 @@
             {{-- Mobile bottom nav --}}
             <nav class="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:hidden"
                  x-data="appShell" aria-label="Mobile">
-                <div class="grid grid-cols-5">
+                <div class="grid grid-cols-6">
                     <template x-for="item in nav" :key="item.path">
                         <a :href="item.path"
                            class="flex min-h-touch flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium"
