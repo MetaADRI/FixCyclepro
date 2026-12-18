@@ -50,6 +50,7 @@ class ProviderPublicProfileTest extends TestCase
         $res->assertSee('Jane Provider');
         $res->assertSee('Verified customer', false);
         $res->assertDontSee('jane.provider.test@example.com');
+        $res->assertDontSee('+260971009999');
         $res->assertSee('Clients served');
     }
 }

@@ -135,7 +135,7 @@
     </div>
     <script>
     (function(){
-        const provider = @json(['id' => $profile['id'] ?? null, 'name' => $profile['name'] ?? null, 'headline' => $profile['headline'] ?? null, 'photo' => $profile['photo'] ?? null]);
+        const provider = {!! json_encode(['id' => $profile['id'] ?? null, 'name' => $profile['name'] ?? null, 'headline' => $profile['headline'] ?? null, 'photo' => $profile['photo'] ?? null]) !!};
         const button = document.getElementById('profile-shortlist');
         if(!button || !provider.id) return;
         let shortlist = [];

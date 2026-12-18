@@ -34,6 +34,10 @@ Demo accounts (after seeding `.env.testing` / `fixcycle_test`):
 - Provider web: `provider.demo@fixcycle.test` / `Password123!` (`/provider/login`)
 - Customer web: `customer.demo@fixcycle.test` / `Password123!` (`/login`, then `/app`)
 
+`ProviderWebDemoSeeder` is idempotent and seeds Lusaka service areas, the service catalog, about 40 providers across categories and neighbourhoods, extra customers, engagements in every status, several reviews, and two no-show cases. Provider `demo.02` to `demo.40` and customer `demo.02` to `demo.09` use the same password `Password123!` with their matching email prefix.
+
+The seeded dataset includes providers close to the centre, three just outside the 10 km radius, and four outside Lusaka to prove exclusion. It also includes a mixture of Active, offline, and stale-heartbeat providers, varied ratings, prices, badges, and placeholder avatars that fall back to the standard no-image asset.
+
 Seed test DB (PowerShell):
 
 ```powershell
@@ -51,7 +55,39 @@ Provider tests (PowerShell):
 ```powershell
 $env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderAuthTest
 $env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderOnboardingTest
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderDiscoveryWebTest
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ProviderMarketplaceFlowTest
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter WebEngagementTest
+$env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\phpunit\phpunit --filter ServiceCatalogSeederTest
 ```
+
+Manual QA checklist:
+
+- On a touch device, swipe the provider card stack left and right; confirm cards do not scroll the page and that taps still open the profile.
+- Check the map with 40 markers: clusters/pins load quickly, stale and offline providers are not shown as Active, and blurred markers match the list.
+- Throttle the browser to slow 3G and reload discovery; verify skeletons/placeholders, no layout jumps, no duplicate requests, and graceful empty/error states.
+- Pick a point inside Lusaka and outside Lusaka; confirm the radius filter, service-area message, and max-radius clamp behave correctly.
+- Confirm the customer cannot see a provider phone number or customer names before engagement or in the public profile.
+- Run a full booking as customer and provider using the demo logins: engage, accept with ETA, arrive, complete, customer confirm, rate, and verify the score and reliability percentage update.
+- Check a no-show report, dispute it as provider, and confirm penalties appear only when resolved against the provider.
+
+Known gaps:
+
+- Payments and escrow are not implemented; engagements are service requests only.
+- There is no in-app chat; contact is by revealed phone/WhatsApp link after engagement.
+- Identity verification is demo-only and relies on a seeded verified flag.
+- Push notifications are not wired; notifications are stored for in-app rendering only.
+- Admin moderation is limited to existing back-office screens rather than a dedicated web moderation console.
+- Geocoding and map tiles depend on Nominatim/OpenStreetMap availability and cached responses.
+- No offline caching or service worker beyond the existing offline page.
+
+Recommendations:
+
+- Add identity verification with document checks and liveness review before enabling high-value categories.
+- Add in-app chat with message moderation and attachment scanning.
+- Add staged payments, refunds, and dispute resolution with a payment provider.
+- Add admin moderation tools for provider claims, reports, penalties, and manual verification.
+- Add push notifications for new engagements, ETAs, arrival, completion, and no-show deadlines.
 
 # Maintenance
 

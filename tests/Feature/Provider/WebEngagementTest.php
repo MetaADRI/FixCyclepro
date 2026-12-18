@@ -630,6 +630,50 @@ class WebEngagementTest extends TestCase
         $this->assertCount(4, $cases['penalties']);
     }
 
+    public function test_daily_engagement_limit_blocks_further_engagements(): void
+    {
+        config()->set('web.engagement_daily_limit', 2);
+
+        $service = app(WebEngagementService::class);
+        $user = $this->newUser();
+        $first = $this->newProvider('LimitOne', 'Electrician');
+        $second = $this->newProvider('LimitTwo', 'Plumber');
+        $third = $this->newProvider('LimitThree', 'Cleaning');
+
+        $service->create($this->engagementData($first), $user);
+        $service->create($this->engagementData($second), $user);
+
+        try {
+            $service->create($this->engagementData($third), $user);
+            $this->fail('Expected daily engagement limit validation error.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('Daily engagement limit', collect($e->errors())->flatten()->first());
+        }
+
+        $this->assertSame(2, Booking::where('user_id', $user->id)->where('dispatch_mode', 'direct_engage')->count());
+    }
+
+    public function test_rating_rejects_values_outside_one_to_five(): void
+    {
+        $ratings = app(ProviderRatingService::class);
+        $engagements = app(WebEngagementService::class);
+        $lifecycle = app(ProviderJobLifecycleService::class);
+        $user = $this->newUser();
+        $provider = $this->newProvider('Bounds', 'Electrician');
+        $booking = $this->completedBooking($engagements, $lifecycle, $provider, $user);
+
+        foreach ([0, 6] as $invalidRating) {
+            try {
+                $ratings->rate($booking->fresh(), $user, ['rating' => $invalidRating, 'reason' => 'Boundary check.']);
+                $this->fail('Expected rating range validation error.');
+            } catch (ValidationException $e) {
+                $this->assertStringContainsString('rating', strtolower(collect($e->errors())->flatten()->first()));
+            }
+        }
+
+        $this->assertSame(0, DB::table('provider_reviews')->where('driver_id', $provider->id)->count());
+    }
+
     private function createSchema(string $table, callable $callback): void
     {
         if (Schema::hasTable($table)) {

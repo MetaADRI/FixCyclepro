@@ -232,6 +232,22 @@ class ProviderAuthTest extends TestCase
         $this->assertAuthenticated('provider');
     }
 
+    public function test_provider_registration_requires_terms_acceptance(): void
+    {
+        $this->makeMerchant();
+
+        $this->post(route('provider.register.submit'), [
+            'first_name' => 'Policy',
+            'last_name' => 'Provider',
+            'email' => 'policy.provider@example.com',
+            'phone' => '260970000125',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertSessionHasErrors('terms');
+
+        $this->assertSame(0, Driver::where('email', 'policy.provider@example.com')->count());
+    }
+
     public function test_provider_registration_rejects_duplicate_email_or_phone(): void
     {
         $this->makeMerchant();
