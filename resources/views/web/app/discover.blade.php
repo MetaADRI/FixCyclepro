@@ -260,7 +260,7 @@
                     </div>
                     <div class="mt-5 grid grid-cols-2 gap-2">
                         <a class="btn-primary text-sm" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Engage</a>
-                        <button type="button" class="btn-ghost text-sm" data-profile="${p.id}">Full profile</button>
+                        <a class="btn-ghost text-sm" href="/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}">Full profile</a>
                     </div>
                     <p class="mt-4 text-center text-xs text-slate-400">Tap for details ? swipe to decide</p>`;
                 card.querySelector('[data-profile]')?.addEventListener('click',(e)=>{ e.stopPropagation(); openProfile(p); });
@@ -286,9 +286,12 @@
                 <p><span class="font-semibold">Price:</span> ${providerPrice(p)}</p>
                 <p><span class="font-semibold">About:</span> ${esc(p.bio || 'Trusted local provider.')}</p>
                 <p><span class="font-semibold">Service area:</span> ${esc(state.lastLabel||'Selected area')} (approximate location shown for privacy)</p>
-                <p class="text-xs text-slate-500">Public profile details (full reviews, client count, reliability breakdown) are expanded in Part F. Contact details are shared after engagement (Part G).</p>`;
+                <p class="text-xs text-slate-500">Contact details are shared after engagement (Part G).</p>`;
             const engage = `/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}`;
+            const profile = `/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}`;
             $('sp-engage').href = engage;
+            $('sp-shortlist').textContent = 'View full profile';
+            $('sp-shortlist').onclick = ()=>{ location.href = profile; };
             $('sp-shortlist').onclick = ()=>{ if(!swipe.shortlist.find(x=>x.id===p.id)) swipe.shortlist.push(p); renderShortlist(); modal.classList.add('hidden'); modal.classList.remove('flex'); setStatus((p.name||'Provider')+' added to shortlist.'); };
             modal.classList.remove('hidden'); modal.classList.add('flex');
         }
@@ -354,8 +357,9 @@
                             </div>
                             <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
                             <p class="mt-1 text-xs text-slate-500">${p.location_blurred?'Approximate location shown for privacy.':'Approximate service location.'}</p>
-                            <div class="mt-3 flex gap-2">
+                            <div class="mt-3 flex flex-wrap gap-2">
                                 <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/requests/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
+                                <a class="btn-ghost !min-h-0 px-3 py-2 text-xs" href="/app/providers/${encodeURIComponent(p.id)}?lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}">View profile</a>
                                 <button type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs" data-focus="${p.id}">Show on map</button>
                             </div>
                         </div>

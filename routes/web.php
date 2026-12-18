@@ -1596,6 +1596,7 @@ Route::get('/app/discover/providers', [\App\Http\Controllers\Web\Customer\Provid
 Route::get('/app/discover/service-areas', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'serviceAreas'])->name('web.discover.service-areas');
 Route::get('/app/discover/geocode', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'geocode'])->name('web.discover.geocode');
 Route::get('/app/discover/reverse', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'reverse'])->name('web.discover.reverse');
+Route::get('/app/providers/{id}', [\App\Http\Controllers\Web\Customer\ProviderProfileController::class, 'show'])->name('web.providers.show');
 
 
 Route::get('/offline', function () {
