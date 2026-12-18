@@ -67,22 +67,38 @@ class ProviderProfileService
     private function reviews(int $driverId): array
     {
         if (!Schema::hasTable('provider_reviews')) return [];
+        $columns = ['id','rating','review','created_at'];
+        if (Schema::hasColumn('provider_reviews','provider_reply')) $columns[] = 'provider_reply';
+        if (Schema::hasColumn('provider_reviews','provider_replied_at')) $columns[] = 'provider_replied_at';
+        if (Schema::hasColumn('provider_reviews','rating_tags')) $columns[] = 'rating_tags';
+        if (Schema::hasColumn('provider_reviews','source')) $columns[] = 'source';
         $rows = DB::table('provider_reviews')
             ->where('driver_id', $driverId)
             ->where(function($q){ $q->where('is_visible', true)->orWhereNull('is_visible'); })
-            ->orderByDesc('id')->limit(50)->get(['id','rating','review','created_at']);
-        return $rows->map(fn($r)=>[
-            'rating' => (int) $r->rating,
-            'text' => $r->review ?: null,
-            'author' => 'Verified customer',
-            'created_at' => $r->created_at ? \Carbon\Carbon::parse($r->created_at)->format('M Y') : null,
-        ])->all();
+            ->orderByDesc('id')->limit(50)->get($columns);
+        return $rows->map(function ($r) {
+            $tags = $r->rating_tags ?? null;
+            $tags = is_string($tags) ? (json_decode($tags, true) ?: []) : (array) $tags;
+            return [
+                'id' => (int) $r->id,
+                'rating' => (int) $r->rating,
+                'text' => $r->review ?: null,
+                'tags' => array_values(array_filter($tags)),
+                'provider_reply' => $r->provider_reply ?? null,
+                'provider_replied_at' => $r->provider_replied_at ? \Carbon\Carbon::parse($r->provider_replied_at)->format('M Y') : null,
+                'source' => $r->source ?? 'customer',
+                'author' => 'Verified customer',
+                'created_at' => $r->created_at ? \Carbon\Carbon::parse($r->created_at)->format('M Y') : null,
+            ];
+        })->all();
     }
 
     private function clientsServedCount(int $driverId): int
     {
         if (Schema::hasTable('provider_reviews')) {
-            return (int) DB::table('provider_reviews')->where('driver_id', $driverId)->distinct('user_id')->count('user_id');
+            $query = DB::table('provider_reviews')->where('driver_id', $driverId);
+            $query->where(function ($q) { $q->where('is_visible', true)->orWhereNull('is_visible'); });
+            return (int) $query->distinct('user_id')->count('user_id');
         }
         if (Schema::hasTable('bookings')) {
             $q = DB::table('bookings')->where('driver_id', $driverId);
@@ -126,7 +142,7 @@ class ProviderProfileService
         $onTime = $meta['on_time_percent'] ?? $meta['on_time_rate'] ?? null;
         $noShow = $meta['no_show_rate'] ?? null;
         $response = $meta['response_time_minutes'] ?? $meta['avg_response_minutes'] ?? null;
-        $percent = $cred['completion_rate'] ?? $driver->provider_reliability_score ?? null;
+        $percent = $meta['reliability_percent'] ?? $cred['completion_rate'] ?? $driver->provider_reliability_score ?? null;
         if ($percent === null && $onTime !== null) $percent = (float)$onTime;
         return [
             'percent' => $percent !== null ? round((float)$percent, 1) : null,

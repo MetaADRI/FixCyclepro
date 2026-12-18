@@ -19,7 +19,9 @@ class ProviderJobLifecycleService
     public function __construct(
         private ProviderJobStateService $states,
         private WebEngagementNotificationService $notifications,
-        private ServiceAreaService $areas
+        private ServiceAreaService $areas,
+        private ProviderRatingService $ratings,
+        private ProviderReliabilityService $reliability
     ) {
     }
 
@@ -94,6 +96,7 @@ class ProviderJobLifecycleService
                 $this->providerName($provider) . ' accepted and will arrive in about ' . $eta . ' minutes.',
                 ['booking_id' => $booking->id, 'eta_minutes' => $eta]
             );
+            $this->reliability->recordResponse($booking, 'accepted');
 
             return $booking;
         }
@@ -122,6 +125,8 @@ class ProviderJobLifecycleService
                 $this->providerName($provider) . ' declined this engagement. Other shortlisted providers are suggested.',
                 ['booking_id' => $booking->id, 'provider_id' => $provider->id]
             );
+            $this->reliability->recordResponse($booking, 'declined');
+            $this->reliability->recordCancellation($booking, $note);
 
             return $booking;
         }
@@ -171,6 +176,7 @@ class ProviderJobLifecycleService
                     ['booking_id' => $booking->id, 'arrival' => $evidence]
                 );
             }
+            $this->reliability->recordArrival($booking);
 
             return $booking;
         }
@@ -272,6 +278,7 @@ class ProviderJobLifecycleService
                 ['booking_id' => $booking->id]
             );
         }
+        $this->reliability->recordCancellation($booking, $note);
 
         return $booking;
     }
@@ -338,6 +345,7 @@ class ProviderJobLifecycleService
                     );
                 }
             }
+            $this->reliability->recordCompletion($completed);
 
             return $completed;
         });
@@ -414,6 +422,8 @@ class ProviderJobLifecycleService
             'dispute_status' => $booking->dispute_status ?? null,
             'allowed_actions' => $this->allowedActions($booking),
             'history' => $this->history($booking),
+            'rating' => $direct ? $this->ratings->reviewForBooking($booking) : null,
+            'no_show_report' => $direct ? $this->reliability->reportForBooking($booking) : null,
         ];
     }
 

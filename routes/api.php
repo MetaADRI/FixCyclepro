@@ -1104,6 +1104,8 @@ Route::prefix('user')->group(function () {
             Route::post('/engagements/{id}/contact', 'Api\Web\WebEngagementController@contact');
             Route::post('/engagements/{id}/cancel', 'Api\Web\WebEngagementController@cancel');
             Route::post('/engagements/{id}/confirm', 'Api\Web\WebEngagementController@confirm');
+            Route::post('/engagements/{id}/rate', 'Api\Web\WebEngagementController@rate');
+            Route::post('/engagements/{id}/no-show', 'Api\Web\WebEngagementController@reportNoShow');
         });
 
         Route::post('/dpo-paygate-initiate', 'PaymentMethods\RandomPaymentController@dpoPaygateInitiate');

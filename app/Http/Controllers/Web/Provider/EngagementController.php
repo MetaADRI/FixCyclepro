@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\User;
 use App\Services\Provider\ProviderJobLifecycleService;
+use App\Services\Provider\ProviderRatingService;
 use App\Services\Web\WebEngagementNotificationService;
 use App\Services\Web\WebEngagementService;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ class EngagementController extends Controller
     public function __construct(
         private ProviderJobLifecycleService $jobs,
         private WebEngagementNotificationService $notifications,
-        private WebEngagementService $engagements
+        private WebEngagementService $engagements,
+        private ProviderRatingService $ratings
     ) {
     }
 
@@ -120,6 +122,25 @@ class EngagementController extends Controller
         };
 
         return redirect()->route('provider.engagements.show', $booking->id)->with('status', $message);
+    }
+
+    public function replyReview(Request $request, int $id)
+    {
+        $provider = $this->provider($request);
+        $booking = $this->jobs->findForProvider($provider, $id);
+        abort_if(!$booking || !$this->isDirect($booking), 404);
+
+        $data = $request->validate([
+            'reply' => 'required|string|max:1200',
+        ]);
+
+        try {
+            $this->ratings->reply($booking, $provider, $data['reply']);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return redirect()->route('provider.engagements.show', $booking->id)->with('status', 'Your reply was published.');
     }
 
     public function markNotificationRead(Request $request, int $id)

@@ -6,8 +6,12 @@ use App\Enums\ProviderJobStatus;
 use App\Models\Booking;
 use App\Models\Driver;
 use App\Models\User;
+use App\Services\Provider\ProviderCredibilityService;
 use App\Services\Provider\ProviderJobLifecycleService;
+use App\Services\Provider\ProviderRatingService;
+use App\Services\Provider\ProviderReliabilityService;
 use App\Services\Web\WebEngagementService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -66,6 +70,7 @@ class WebEngagementTest extends TestCase
             $table->text('provider_bio')->nullable();
             $table->string('provider_verified_badge')->nullable();
             $table->decimal('provider_reliability_score', 10, 1)->nullable();
+            $table->timestamp('is_suspended')->nullable();
             $table->integer('country_area_id')->nullable();
             $table->timestamps();
         });
@@ -140,6 +145,105 @@ class WebEngagementTest extends TestCase
             $table->string('phone_last4', 4)->nullable();
             $table->string('ip', 45)->nullable();
             $table->string('user_agent', 500)->nullable();
+            $table->timestamps();
+        });
+
+        $this->createSchema('provider_reviews', function ($table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedInteger('driver_id');
+            $table->unsignedBigInteger('booking_id')->nullable();
+            $table->text('review')->nullable();
+            $table->unsignedTinyInteger('rating');
+            $table->boolean('is_visible')->default(true);
+            $table->unsignedTinyInteger('original_rating')->nullable();
+            $table->text('rating_reason')->nullable();
+            $table->json('rating_tags')->nullable();
+            $table->string('source', 30)->default('customer');
+            $table->string('penalty_type', 40)->nullable();
+            $table->unsignedBigInteger('penalty_id')->nullable();
+            $table->timestamp('penalty_applied_at')->nullable();
+            $table->timestamp('penalty_reversed_at')->nullable();
+            $table->unsignedBigInteger('penalty_reversed_by')->nullable();
+            $table->text('provider_reply')->nullable();
+            $table->timestamp('provider_replied_at')->nullable();
+            $table->boolean('is_auto')->default(false);
+            $table->timestamps();
+        });
+
+        $this->createSchema('booking_ratings', function ($table) {
+            $table->id();
+            $table->unsignedBigInteger('booking_id')->unique();
+            $table->string('user_rating_points')->nullable();
+            $table->text('user_comment')->nullable();
+            $table->unsignedBigInteger('provider_review_id')->nullable();
+            $table->timestamps();
+        });
+
+        $this->createSchema('provider_credibility_scores', function ($table) {
+            $table->id();
+            $table->unsignedInteger('driver_id')->unique();
+            $table->decimal('average_rating', 10, 2)->nullable();
+            $table->decimal('bayesian_rating', 10, 2)->nullable();
+            $table->unsignedInteger('ratings_count')->default(0);
+            $table->unsignedInteger('completed_jobs_count')->default(0);
+            $table->unsignedInteger('cancelled_jobs_count')->default(0);
+            $table->decimal('completion_rate', 10, 1)->nullable();
+            $table->unsignedInteger('response_rate')->default(0);
+            $table->string('badge', 40)->nullable();
+            $table->json('meta_json')->nullable();
+            $table->timestamp('last_calculated_at')->nullable();
+            $table->timestamps();
+        });
+
+        $this->createSchema('provider_reliability_events', function ($table) {
+            $table->id();
+            $table->unsignedInteger('driver_id');
+            $table->unsignedBigInteger('booking_id')->nullable();
+            $table->string('event_type', 40);
+            $table->unsignedTinyInteger('severity')->default(0);
+            $table->unsignedInteger('minutes_value')->nullable();
+            $table->json('meta_json')->nullable();
+            $table->timestamp('occurred_at');
+            $table->boolean('is_active')->default(true);
+            $table->timestamp('reversed_at')->nullable();
+            $table->timestamps();
+            $table->unique(['booking_id', 'event_type']);
+        });
+
+        $this->createSchema('provider_no_show_reports', function ($table) {
+            $table->id();
+            $table->unsignedBigInteger('booking_id')->unique();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedInteger('driver_id');
+            $table->text('reason')->nullable();
+            $table->string('status', 30)->default('pending');
+            $table->text('provider_response')->nullable();
+            $table->timestamp('provider_responded_at')->nullable();
+            $table->timestamp('response_due_at')->nullable();
+            $table->boolean('reported_arrival')->default(false);
+            $table->boolean('reporter_flagged')->default(false);
+            $table->timestamp('resolved_at')->nullable();
+            $table->unsignedBigInteger('resolved_by')->nullable();
+            $table->text('resolution_note')->nullable();
+            $table->timestamps();
+        });
+
+        $this->createSchema('provider_penalties', function ($table) {
+            $table->id();
+            $table->unsignedInteger('driver_id');
+            $table->unsignedBigInteger('booking_id')->nullable();
+            $table->unsignedBigInteger('no_show_report_id')->nullable();
+            $table->unsignedBigInteger('review_id')->nullable();
+            $table->string('type', 40);
+            $table->unsignedTinyInteger('stars')->nullable();
+            $table->text('reason');
+            $table->string('status', 20)->default('active');
+            $table->text('appeal_note')->nullable();
+            $table->timestamp('appealed_at')->nullable();
+            $table->timestamp('reversed_at')->nullable();
+            $table->unsignedBigInteger('reversed_by')->nullable();
+            $table->text('reversal_note')->nullable();
             $table->timestamps();
         });
     }
@@ -288,6 +392,244 @@ class WebEngagementTest extends TestCase
         $this->assertSame((int) $available->id, (int) $payload['suggestions'][0]['id']);
     }
 
+    public function test_customer_rating_requires_reason_caps_late_arrival_and_supports_provider_reply(): void
+    {
+        config()->set('web.rating_late_grace_minutes', 15);
+        config()->set('web.rating_late_cap_stars', 3);
+        config()->set('web.rating_reason_required_max_stars', 3);
+
+        $engagements = app(WebEngagementService::class);
+        $lifecycle = app(ProviderJobLifecycleService::class);
+        $ratings = app(ProviderRatingService::class);
+        $user = $this->newUser();
+        $provider = $this->newProvider('Rating', 'Electrician');
+        $booking = $this->completedBooking($engagements, $lifecycle, $provider, $user);
+
+        $this->putMeta($booking, [
+            'web_request' => ['preferred_time' => now()->subHour()->toIso8601String()],
+            'web_engagement' => [
+                'arrival' => [
+                    'recorded_at' => now()->toIso8601String(),
+                    'verified' => true,
+                    'distance_meters' => 12,
+                ],
+            ],
+        ]);
+        $booking = $booking->fresh();
+
+        $this->assertTrue($ratings->canRate($booking));
+        $this->assertEquals(60, $ratings->lateMinutes($booking));
+
+        try {
+            $ratings->rate($booking, $user, ['rating' => 5]);
+            $this->fail('Expected reason validation error for a capped low rating.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('why', collect($e->errors())->flatten()->first());
+        }
+
+        $review = $ratings->rate($booking, $user, [
+            'rating' => 5,
+            'reason' => 'Arrived well after the agreed time.',
+            'tags' => ['late arrival', 'late arrival', 'professional'],
+        ]);
+
+        $this->assertSame(3, (int) $review->rating);
+        $this->assertSame(5, (int) $review->original_rating);
+        $this->assertSame('customer', (string) $review->source);
+        $this->assertSame(['late arrival', 'professional'], $review->rating_tags);
+        $this->assertDatabaseHas('booking_ratings', [
+            'booking_id' => $booking->id,
+            'user_rating_points' => '3',
+            'provider_review_id' => $review->id,
+        ]);
+
+        $ratings->reply($booking, $provider, 'Sorry for the delay; thank you for the feedback.');
+        $this->assertDatabaseHas('provider_reviews', [
+            'id' => $review->id,
+            'provider_reply' => 'Sorry for the delay; thank you for the feedback.',
+        ]);
+        $this->assertDatabaseHas('web_customer_notifications', [
+            'user_id' => $user->id,
+            'booking_id' => $booking->id,
+            'type' => 'rating_reply',
+        ]);
+
+        $score = app(ProviderCredibilityService::class)->score((int) $provider->id);
+        $this->assertSame(1, (int) $score['ratings_count']);
+        $this->assertEquals(3.0, (float) $score['average_rating']);
+
+        $payload = $engagements->payload($booking->fresh(), true);
+        $this->assertFalse((bool) $payload['can_rate']);
+        $this->assertSame(3, (int) $payload['rating']['rating']);
+        $this->assertNotNull($payload['rating']['provider_reply']);
+    }
+
+    public function test_no_show_reason_penalty_is_applied_and_reversed_by_admin(): void
+    {
+        config()->set('web.no_show_penalty_with_reason_stars', 2);
+
+        $engagements = app(WebEngagementService::class);
+        $lifecycle = app(ProviderJobLifecycleService::class);
+        $reliability = app(ProviderReliabilityService::class);
+        $user = $this->newUser();
+        $provider = $this->newProvider('NoShow', 'Electrician');
+        $booking = $engagements->create($this->engagementData($provider), $user);
+        $accepted = $lifecycle->transition($provider, $booking, 'accept', null, ['eta_minutes' => 25]);
+
+        $report = $reliability->reportNoShow($accepted, $user, 'The provider never arrived.');
+        $this->assertSame('pending', (string) $report->status);
+        $this->assertNotNull($report->response_due_at);
+        $this->assertDatabaseHas('provider_notifications', [
+            'driver_id' => $provider->id,
+            'booking_id' => $booking->id,
+            'type' => 'no_show_report',
+        ]);
+
+        $reliability->respondToReport($provider, $report->fresh(), 'reason', 'I was stuck in traffic nearby.');
+        $penalty = DB::table('provider_penalties')->where('booking_id', $booking->id)->first();
+        $this->assertNotNull($penalty);
+
+        $this->assertSame('provider_reason', (string) $report->fresh()->status);
+        $this->assertSame('no_show', (string) $penalty->type);
+        $this->assertSame(2, (int) $penalty->stars);
+        $this->assertSame('active', (string) $penalty->status);
+        $this->assertDatabaseHas('provider_reviews', [
+            'booking_id' => $booking->id,
+            'source' => 'penalty',
+            'rating' => 2,
+            'is_visible' => 1,
+        ]);
+        $this->assertDatabaseHas('booking_ratings', [
+            'booking_id' => $booking->id,
+            'user_rating_points' => '2',
+        ]);
+        $this->assertDatabaseHas('provider_reliability_events', [
+            'booking_id' => $booking->id,
+            'event_type' => 'no_show',
+            'is_active' => 1,
+        ]);
+
+        $reliability->resolveDispute($report->fresh(), 'dismiss', 'Provider supplied a valid explanation.', 99);
+
+        $this->assertSame('dismissed', (string) $report->fresh()->status);
+        $this->assertSame('reversed', (string) DB::table('provider_penalties')->where('id', $penalty->id)->value('status'));
+        $this->assertDatabaseHas('provider_reviews', [
+            'booking_id' => $booking->id,
+            'source' => 'penalty',
+            'is_visible' => 0,
+        ]);
+        $this->assertDatabaseHas('booking_ratings', [
+            'booking_id' => $booking->id,
+            'user_rating_points' => null,
+        ]);
+        $this->assertDatabaseHas('provider_reliability_events', [
+            'booking_id' => $booking->id,
+            'event_type' => 'no_show',
+            'is_active' => 0,
+        ]);
+
+        $payload = $engagements->payload($accepted->fresh(), true);
+        $this->assertSame('dismissed', $payload['no_show_report']['status']);
+    }
+
+    public function test_no_show_dispute_waits_for_admin_and_arrival_evidence_prevents_penalty(): void
+    {
+        config()->set('web.no_show_penalty_no_reason_stars', 1);
+
+        $engagements = app(WebEngagementService::class);
+        $lifecycle = app(ProviderJobLifecycleService::class);
+        $reliability = app(ProviderReliabilityService::class);
+
+        $arrivalUser = $this->newUser();
+        $arrivalProvider = $this->newProvider('Arrived', 'Electrician');
+        $arrivalBooking = $engagements->create($this->engagementData($arrivalProvider), $arrivalUser);
+        $arrivalAccepted = $lifecycle->transition($arrivalProvider, $arrivalBooking, 'accept', null, ['eta_minutes' => 25]);
+        $this->putMeta($arrivalAccepted, [
+            'web_engagement' => [
+                'arrival' => [
+                    'recorded_at' => now()->toIso8601String(),
+                    'verified' => true,
+                    'distance_meters' => 20,
+                ],
+            ],
+        ]);
+
+        $arrivalReport = $reliability->reportNoShow($arrivalAccepted->fresh(), $arrivalUser, 'Provider did not show up.');
+        $this->assertSame('disputed', (string) $arrivalReport->status);
+        $this->assertTrue((bool) $arrivalReport->reported_arrival);
+        $this->assertSame(0, DB::table('provider_penalties')->where('booking_id', $arrivalBooking->id)->count());
+
+        $reliability->resolveDispute($arrivalReport->fresh(), 'dismiss', 'Verified GPS arrival.', 99);
+        $this->assertSame('dismissed', (string) $arrivalReport->fresh()->status);
+
+        $disputeUser = $this->newUser();
+        $disputeProvider = $this->newProvider('Dispute', 'Plumber');
+        $disputeBooking = $engagements->create($this->engagementData($disputeProvider), $disputeUser);
+        $disputeAccepted = $lifecycle->transition($disputeProvider, $disputeBooking, 'accept', null, ['eta_minutes' => 25]);
+        $disputeReport = $reliability->reportNoShow($disputeAccepted, $disputeUser, 'Provider never arrived.');
+
+        $reliability->respondToReport($disputeProvider, $disputeReport->fresh(), 'dispute', 'I arrived and waited outside.');
+        $this->assertSame('disputed', (string) $disputeReport->fresh()->status);
+        $this->assertSame(0, DB::table('provider_penalties')->where('booking_id', $disputeBooking->id)->count());
+
+        $reliability->resolveDispute($disputeReport->fresh(), 'uphold_no_reason', 'No evidence of arrival.', 99);
+        $this->assertSame('penalized', (string) $disputeReport->fresh()->status);
+        $this->assertDatabaseHas('provider_penalties', [
+            'booking_id' => $disputeBooking->id,
+            'status' => 'active',
+            'stars' => 1,
+        ]);
+    }
+
+    public function test_due_no_show_reports_apply_penalties_and_repeat_offender_controls(): void
+    {
+        config()->set('web.repeat_offender_window_days', 30);
+        config()->set('web.repeat_offender_warning_count', 1);
+        config()->set('web.repeat_offender_visibility_count', 2);
+        config()->set('web.repeat_offender_suspension_count', 3);
+        config()->set('web.repeat_offender_suspension_days', 7);
+
+        $engagements = app(WebEngagementService::class);
+        $lifecycle = app(ProviderJobLifecycleService::class);
+        $reliability = app(ProviderReliabilityService::class);
+        $provider = $this->newProvider('Repeat', 'Electrician');
+
+        foreach (['One', 'Two', 'Three'] as $name) {
+            $user = $this->newUser(['first_name' => $name]);
+            $booking = $engagements->create($this->engagementData($provider), $user);
+            $accepted = $lifecycle->transition($provider, $booking, 'accept', null, ['eta_minutes' => 25]);
+            $report = $reliability->reportNoShow($accepted, $user, 'Provider did not arrive.');
+            DB::table('provider_no_show_reports')->where('id', $report->id)->update([
+                'response_due_at' => now()->subMinute(),
+            ]);
+        }
+
+        $applied = $reliability->applyDueReports(10);
+
+        $this->assertSame(3, $applied);
+        $this->assertSame(3, (int) DB::table('provider_penalties')->where('driver_id', $provider->id)->where('type', 'no_show')->count());
+        $this->assertNotNull(DB::table('drivers')->where('id', $provider->id)->value('is_suspended'));
+        $this->assertDatabaseHas('provider_notifications', [
+            'driver_id' => $provider->id,
+            'type' => 'reliability_suspended',
+        ]);
+        $this->assertDatabaseHas('provider_penalties', [
+            'driver_id' => $provider->id,
+            'type' => 'repeat_offender',
+            'status' => 'active',
+        ]);
+
+        $score = app(ProviderCredibilityService::class)->score((int) $provider->id);
+        $this->assertSame(3, (int) ($score['meta']['repeat_no_show_count'] ?? 0));
+        $this->assertSame(3, (int) ($score['meta']['repeat_offender_level'] ?? 0));
+        $this->assertTrue((bool) ($score['meta']['suspension_set_by_reliability'] ?? false));
+        $this->assertLessThan(100, (float) ($score['meta']['reliability_percent'] ?? 100));
+
+        $cases = $reliability->providerCases($provider);
+        $this->assertCount(3, $cases['reports']);
+        $this->assertCount(4, $cases['penalties']);
+    }
+
     private function createSchema(string $table, callable $callback): void
     {
         if (Schema::hasTable($table)) {
@@ -376,6 +718,37 @@ class WebEngagementTest extends TestCase
             'job_longitude' => 28.2833,
             'shortlist' => [],
         ];
+    }
+
+    private function completedBooking(
+        WebEngagementService $engagements,
+        ProviderJobLifecycleService $lifecycle,
+        Driver $provider,
+        User $user
+    ): Booking {
+        $booking = $engagements->create($this->engagementData($provider), $user);
+        $accepted = $lifecycle->transition($provider, $booking, 'accept', null, ['eta_minutes' => 25]);
+        $arrived = $lifecycle->transition($provider, $accepted, 'arrived', null, [
+            'lat' => -15.4168,
+            'lng' => 28.2834,
+        ]);
+        $started = $lifecycle->transition($provider, $arrived, 'started');
+        $completed = $lifecycle->transition($provider, $started, 'completed');
+
+        return $engagements->confirm($completed->fresh(), $user);
+    }
+
+    private function putMeta(Booking $booking, array $meta): void
+    {
+        $raw = $booking->additional_information;
+        $raw = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+
+        foreach ($meta as $key => $value) {
+            $raw[$key] = array_replace((array) ($raw[$key] ?? []), (array) $value);
+        }
+
+        $booking->additional_information = json_encode($raw);
+        $booking->save();
     }
 
     private function engagementMeta(Booking $booking): array

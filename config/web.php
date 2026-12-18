@@ -71,4 +71,46 @@ return [
 
     'engagement_eta_max_minutes' => (int) env('WEB_ENGAGEMENT_ETA_MAX_MINUTES', 240),
 
+    'rating_reason_required_max_stars' => (int) env('WEB_RATING_REASON_REQUIRED_MAX_STARS', 3),
+
+    'rating_late_cap_stars' => (int) env('WEB_RATING_LATE_CAP_STARS', 3),
+
+    'rating_late_grace_minutes' => (int) env('WEB_RATING_LATE_GRACE_MINUTES', 15),
+
+    'rating_quick_tags' => array_values(array_filter(array_map('trim', explode(',', (string) env('WEB_RATING_QUICK_TAGS', 'on time,professional,good price,poor communication,late arrival,job not completed'))))),
+
+    'no_show_provider_response_hours' => (int) env('WEB_NO_SHOW_PROVIDER_RESPONSE_HOURS', 24),
+
+    'no_show_excused_cancel_hours' => (int) env('WEB_NO_SHOW_EXCUSED_CANCEL_HOURS', 2),
+
+    'no_show_penalty_with_reason_stars' => (int) env('WEB_NO_SHOW_PENALTY_WITH_REASON_STARS', 2),
+
+    'no_show_penalty_no_reason_stars' => (int) env('WEB_NO_SHOW_PENALTY_NO_REASON_STARS', 1),
+
+    'no_show_report_weekly_limit' => (int) env('WEB_NO_SHOW_REPORT_WEEKLY_LIMIT', 5),
+
+    'no_show_report_window_hours' => (int) env('WEB_NO_SHOW_REPORT_WINDOW_HOURS', 24),
+
+    'no_show_reporter_min_reports' => (int) env('WEB_NO_SHOW_REPORTER_MIN_REPORTS', 5),
+
+    'no_show_reporter_high_reversal_rate' => (float) env('WEB_NO_SHOW_REPORTER_HIGH_REVERSAL_RATE', 50),
+
+    'no_show_quick_reasons' => array_values(array_filter(array_map('trim', explode(',', (string) env('WEB_NO_SHOW_QUICK_REASONS', 'on time,professional,good price,poor work,rude,overcharged,no show,late arrival,not as described'))))),
+
+    'repeat_offender_window_days' => (int) env('WEB_REPEAT_OFFENDER_WINDOW_DAYS', 30),
+
+    'repeat_offender_warning_count' => (int) env('WEB_REPEAT_OFFENDER_WARNING_COUNT', 1),
+
+    'repeat_offender_visibility_count' => (int) env('WEB_REPEAT_OFFENDER_VISIBILITY_COUNT', 2),
+
+    'repeat_offender_suspension_count' => (int) env('WEB_REPEAT_OFFENDER_SUSPENSION_COUNT', 3),
+
+    'repeat_offender_suspension_days' => (int) env('WEB_REPEAT_OFFENDER_SUSPENSION_DAYS', 7),
+
+    'credibility_response_target_minutes' => (int) env('WEB_CREDIBILITY_RESPONSE_TARGET_MINUTES', 60),
+
+    'credibility_bayesian_prior' => (float) env('WEB_CREDIBILITY_BAYESIAN_PRIOR', 5),
+
+    'credibility_bayesian_mean' => (float) env('WEB_CREDIBILITY_BAYESIAN_MEAN', 4.2),
+
 ];

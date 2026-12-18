@@ -144,6 +144,35 @@
         </div>
     @endif
 
+    @if (!empty($engagement['rating']) && ($engagement['rating']['source'] ?? 'customer') === 'customer')
+        <div class="card p-5">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Customer rating</div>
+                    <p class="mt-1 text-xl font-extrabold text-amber-500">{{ str_repeat('★', (int) $engagement['rating']['rating']) }}{{ str_repeat('☆', max(0, 5 - (int) $engagement['rating']['rating'])) }}</p>
+                </div>
+                @if (!empty($engagement['rating']['provider_reply']))
+                    <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Replied</span>
+                @endif
+            </div>
+            @if (!empty($engagement['rating']['reason']))
+                <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{{ $engagement['rating']['reason'] }}</p>
+            @endif
+            @if (!empty($engagement['rating']['provider_reply']))
+                <div class="mt-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800">
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Your reply</div>
+                    <p class="mt-1 text-sm">{{ $engagement['rating']['provider_reply'] }}</p>
+                </div>
+            @endif
+            <form method="POST" action="{{ route('provider.engagements.review', $engagement['id']) }}" class="mt-4 space-y-3">
+                @csrf
+                <label class="text-sm font-semibold">Public reply</label>
+                <textarea name="reply" rows="3" maxlength="1200" class="input mt-1 w-full" placeholder="Thank the customer or explain your side">{{ old('reply', $engagement['rating']['provider_reply'] ?? '') }}</textarea>
+                <button type="submit" class="btn-primary">Save reply</button>
+            </form>
+        </div>
+    @endif
+
     @if (in_array('cancelled', $engagement['allowed_actions'], true))
         <div class="card border-red-200 p-5" x-data="{ open: false }">
             <button type="button" class="text-sm font-semibold text-red-600" x-on:click="open = !open">Cancel this engagement</button>

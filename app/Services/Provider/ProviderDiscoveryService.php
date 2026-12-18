@@ -3,6 +3,7 @@
 namespace App\Services\Provider;
 
 use App\Models\Driver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class ProviderDiscoveryService
@@ -39,6 +40,11 @@ class ProviderDiscoveryService
         if (!$includeOffline && Schema::hasColumn('drivers', 'is_active_now')) {
             $query->where('is_active_now', true);
         }
+        if (Schema::hasColumn('drivers', 'is_suspended')) {
+            $query->where(function ($q) {
+                $q->whereNull('is_suspended')->orWhere('is_suspended', '<=', now());
+            });
+        }
         if ($segmentId && Schema::hasTable('driver_segment')) {
             $query->whereIn('id', function($q) use ($segmentId){ $q->select('driver_id')->from('driver_segment')->where('segment_id', $segmentId); });
         }
@@ -64,6 +70,17 @@ class ProviderDiscoveryService
         }
 
         $drivers = $query->limit(200)->get();
+        $reliabilityMeta = [];
+        if (Schema::hasTable('provider_credibility_scores')) {
+            $rows = DB::table('provider_credibility_scores')->whereIn('driver_id', $drivers->pluck('id')->all())->get(['driver_id','meta_json','completion_rate']);
+            foreach ($rows as $row) {
+                $meta = !empty($row->meta_json) ? (json_decode($row->meta_json, true) ?: []) : [];
+                $reliabilityMeta[(int) $row->driver_id] = [
+                    'level' => (int) ($meta['repeat_offender_level'] ?? 0),
+                    'percent' => $meta['reliability_percent'] ?? ($row->completion_rate !== null ? (float) $row->completion_rate : null),
+                ];
+            }
+        }
         $results = [];
         foreach ($drivers as $driver) {
             $this->presence->expireIfStale($driver);
@@ -88,7 +105,11 @@ class ProviderDiscoveryService
             $reviewCount = (int) ($driver->total_rating ?? 0);
             $jobs = (int) ($driver->total_trips ?? 0);
             $badge = $this->badgeFor($driver, $rating, $reviewCount, $jobs);
-            $reliability = $driver->provider_reliability_score !== null ? (float)$driver->provider_reliability_score : null;
+            $scoreMeta = $reliabilityMeta[(int) $driver->id] ?? ['level' => 0, 'percent' => null];
+            $reliability = $driver->provider_reliability_score !== null
+                ? (float) $driver->provider_reliability_score
+                : ($scoreMeta['percent'] !== null ? (float) $scoreMeta['percent'] : null);
+            $visibilityReduced = (int) ($scoreMeta['level'] ?? 0) >= 2;
             $results[] = [
                 'id' => $driver->id,
                 'name' => trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? '')),
@@ -111,11 +132,16 @@ class ProviderDiscoveryService
                 'bio' => $driver->provider_bio ?? null,
                 'badge' => $badge,
                 'reliability' => $reliability,
+                'reliability_percent' => $reliability,
+                'visibility_reduced' => $visibilityReduced,
                 'verified' => !empty($driver->provider_verified_badge) || ((int)($driver->driver_admin_status ?? 0) === 1),
                 'member_since' => optional($driver->created_at)->format('M Y'),
             ];
         }
         usort($results, function($a,$b) use ($sort) {
+            if ((bool) $a['visibility_reduced'] !== (bool) $b['visibility_reduced']) {
+                return $a['visibility_reduced'] ? 1 : -1;
+            }
             if ($sort === 'rating') return ($b['rating'] <=> $a['rating']) ?: (($a['distance_km'] ?? 99999) <=> ($b['distance_km'] ?? 99999));
             if ($sort === 'price') return (($a['price_from'] ?? 999999) <=> ($b['price_from'] ?? 999999)) ?: (($a['distance_km'] ?? 99999) <=> ($b['distance_km'] ?? 99999));
             return (($a['distance_km'] ?? 99999) <=> ($b['distance_km'] ?? 99999));

@@ -32,6 +32,7 @@
                 <a href="{{ route('provider.requests.index') }}" class="nav-item {{ request()->routeIs('provider.requests.*') ? 'nav-item-active' : '' }}">Requests</a>
                 <a href="{{ route('provider.jobs.index') }}" class="nav-item {{ request()->routeIs('provider.jobs.*') ? 'nav-item-active' : '' }}">Jobs</a>
                 <a href="{{ route('provider.engagements.index') }}" class="nav-item {{ request()->routeIs('provider.engagements.*') ? 'nav-item-active' : '' }}">Engagements</a>
+                <a href="{{ route('provider.reliability.index') }}" class="nav-item {{ request()->routeIs('provider.reliability.*') ? 'nav-item-active' : '' }}">Reliability</a>
                 <a href="{{ route('provider.onboarding.index') }}" class="nav-item {{ request()->routeIs('provider.onboarding.*') ? 'nav-item-active' : '' }}">Onboarding</a>
             </nav>
             <div class="p-4 border-t border-slate-200 dark:border-slate-700">

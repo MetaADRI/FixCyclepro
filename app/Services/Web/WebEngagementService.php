@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\Provider\ProviderJobLifecycleService;
 use App\Services\Provider\ProviderJobStateService;
 use App\Services\Provider\ProviderProfileService;
+use App\Services\Provider\ProviderRatingService;
+use App\Services\Provider\ProviderReliabilityService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +22,9 @@ class WebEngagementService
         private ProviderJobStateService $states,
         private ProviderJobLifecycleService $jobs,
         private WebEngagementNotificationService $notifications,
-        private ProviderProfileService $profiles
+        private ProviderProfileService $profiles,
+        private ProviderRatingService $ratings,
+        private ProviderReliabilityService $reliability
     ) {
     }
 
@@ -169,6 +173,8 @@ class WebEngagementService
         $substatus = Schema::hasColumn('bookings', 'provider_substatus') ? (string) ($booking->provider_substatus ?? '') : '';
         $terminal = in_array($status, ProviderJobStatus::terminal(), true);
         $photos = $meta['photos'] ?? [];
+        $rating = $this->ratings->reviewForBooking($booking);
+        $noShowReport = $this->reliability->reportForBooking($booking);
 
         $payload = [
             'id' => (int) $booking->id,
@@ -191,6 +197,10 @@ class WebEngagementService
             'can_contact' => !$terminal,
             'can_cancel' => in_array($status, [ProviderJobStatus::REQUESTED, ProviderJobStatus::ACCEPTED], true) && !$pending,
             'can_confirm' => $pending,
+            'rating' => $rating,
+            'can_rate' => $status === ProviderJobStatus::COMPLETED && $rating === null,
+            'no_show_report' => $noShowReport,
+            'can_report_no_show' => $noShowReport === null && in_array($status, [ProviderJobStatus::REQUESTED, ProviderJobStatus::ACCEPTED], true),
             'is_awaiting_confirmation' => $pending,
             'customer_confirmed_at' => $this->dateString($booking->customer_confirmed_at ?? null),
             'auto_confirm_at' => $this->dateString($booking->auto_confirm_at ?? null),
@@ -609,6 +619,9 @@ class WebEngagementService
         }
         if ($status === ProviderJobStatus::ACCEPTED && $substatus === ProviderJobStatus::PROVIDER_EN_ROUTE) {
             return 'Provider is on the way';
+        }
+        if ($status === ProviderJobStatus::COMPLETED && $substatus === 'rated') {
+            return 'Rated';
         }
 
         return [

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Web;
 
 use App\Http\Controllers\Controller;
+use App\Services\Provider\ProviderRatingService;
+use App\Services\Provider\ProviderReliabilityService;
 use App\Services\Web\WebEngagementService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\ImageTrait;
@@ -14,12 +16,17 @@ class WebEngagementController extends Controller
 {
     use ApiResponseTrait, ImageTrait;
 
-    public function __construct(private WebEngagementService $engagements)
-    {
+    public function __construct(
+        private WebEngagementService $engagements,
+        private ProviderRatingService $ratings,
+        private ProviderReliabilityService $reliability
+    ) {
     }
 
     public function index(Request $request)
     {
+        $this->reliability->applyDueReports(20);
+
         return $this->successResponse('OK', $this->engagements->listForUser($request->user('api')));
     }
 
@@ -98,6 +105,62 @@ class WebEngagementController extends Controller
         }
 
         return $this->successResponse('Completion confirmed', $this->engagements->payload($booking->fresh(), true));
+    }
+
+    public function rate(Request $request, int $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'rating' => 'required|integer|between:1,5',
+            'reason' => 'nullable|string|max:2000',
+            'tags' => 'nullable|array|max:12',
+            'tags.*' => 'string|max:40',
+        ]);
+        if ($validator->fails()) {
+            return $this->failedResponse($validator->messages()->all()[0]);
+        }
+
+        $booking = $this->engagements->owned($request->user('api'), $id);
+        if (!$booking) {
+            return $this->failedResponse('Engagement not found.');
+        }
+
+        try {
+            $this->ratings->rate($booking, $request->user('api'), $validator->validated());
+        } catch (ValidationException $e) {
+            return $this->failedResponse(collect($e->errors())->flatten()->first() ?: 'Rating could not be submitted.');
+        }
+
+        return $this->successResponse('Rating submitted', $this->engagements->payload($booking->fresh(), true));
+    }
+
+    public function reportNoShow(Request $request, int $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'reason' => 'nullable|string|max:1000',
+        ]);
+        if ($validator->fails()) {
+            return $this->failedResponse($validator->messages()->all()[0]);
+        }
+
+        $booking = $this->engagements->owned($request->user('api'), $id);
+        if (!$booking) {
+            return $this->failedResponse('Engagement not found.');
+        }
+
+        try {
+            $report = $this->reliability->reportNoShow($booking, $request->user('api'), $validator->validated()['reason'] ?? null);
+        } catch (ValidationException $e) {
+            return $this->failedResponse(collect($e->errors())->flatten()->first() ?: 'No-show report could not be submitted.');
+        }
+
+        return $this->successResponse('No-show report submitted', [
+            'report' => [
+                'id' => (int) $report->id,
+                'status' => $report->status,
+                'response_due_at' => $report->response_due_at ? $report->response_due_at->toIso8601String() : null,
+            ],
+            'engagement' => $this->engagements->payload($booking->fresh(), true),
+        ]);
     }
 
     public function notifications(Request $request)

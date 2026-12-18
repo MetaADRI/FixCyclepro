@@ -188,6 +188,9 @@ Route::prefix('merchant/admin')->group(function () {
         Route::get('taxicompany/statusupdate/{id}', 'Merchant\TaxiCompanyController@statusupdate')->name('taxicompany.status');
 
         //        Route::resource('taxicompany', 'Merchant\TaxiCompanyController');
+        Route::get('provider-moderation', 'Merchant\ProviderModerationController@index')->name('merchant.provider-moderation.index');
+        Route::post('provider-moderation/{report}/resolve', 'Merchant\ProviderModerationController@resolve')->name('merchant.provider-moderation.resolve');
+        Route::post('provider-moderation/penalties/{penalty}/reverse', 'Merchant\ProviderModerationController@reverse')->name('merchant.provider-moderation.reverse');
         Route::get('taxi-company', ['as' => 'merchant.taxi-company', 'uses' => 'Merchant\TaxiCompanyController@index']);
         Route::get('taxi-company/add/{id?}', ['as' => 'merchant.taxi-company.add', 'uses' => 'Merchant\TaxiCompanyController@add']);
         Route::post('taxi-company/save/{id?}', ['as' => 'merchant.taxi-company.save', 'uses' => 'Merchant\TaxiCompanyController@save']);
@@ -1634,6 +1637,10 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/engagements/{id}', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'show'])->name('engagements.show');
         Route::post('/engagements/{id}/respond', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'respond'])->name('engagements.respond');
         Route::post('/engagements/{id}/status', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'status'])->name('engagements.status');
+        Route::post('/engagements/{id}/review', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'replyReview'])->name('engagements.review');
+        Route::get('/reliability', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'index'])->name('reliability.index');
+        Route::post('/no-show-reports/{id}/respond', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'respond'])->name('no-show-reports.respond');
+        Route::post('/penalties/{id}/appeal', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'appeal'])->name('penalties.appeal');
         Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
         Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');

@@ -1690,6 +1690,9 @@ Alpine.data('webEngagementForm', () => ({
 
 Alpine.data('webEngagementDetail', () => ({
     engagement: null, contact: null, notifications: [], loading: true, acting: false, error: '', poll: null,
+    rating: 0, ratingReason: '', ratingTags: [], savingRating: false,
+    noShowReason: '', savingReport: false,
+    webRatingTags: window.webRatingTags || [], webNoShowQuickReasons: window.webNoShowQuickReasons || [],
     async init() {
         await this.load();
         this.poll = setInterval(() => this.load(true), 12000);
@@ -1737,6 +1740,52 @@ Alpine.data('webEngagementDetail', () => ({
             this.error = e.message || 'Could not cancel engagement.';
         } finally {
             this.acting = false;
+        }
+    },
+    toggleRatingTag(tag) {
+        this.ratingTags = this.ratingTags.includes(tag)
+            ? this.ratingTags.filter((item) => item !== tag)
+            : [...this.ratingTags, tag];
+    },
+    async submitRating() {
+        if (!this.rating) {
+            this.error = 'Choose a star rating first.';
+            return;
+        }
+        this.savingRating = true;
+        this.error = '';
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/rate', {
+                rating: Number(this.rating),
+                reason: this.ratingReason,
+                tags: this.ratingTags,
+            });
+            if (!r.ok) throw new Error(r.message || 'Could not submit rating.');
+            this.rating = 0;
+            this.ratingReason = '';
+            this.ratingTags = [];
+            await this.load();
+            toast('Rating submitted');
+        } catch (e) {
+            this.error = e.message || 'Could not submit rating.';
+        } finally {
+            this.savingRating = false;
+        }
+    },
+    async reportNoShow() {
+        if (!confirm('Report that the provider did not arrive?')) return;
+        this.savingReport = true;
+        this.error = '';
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/no-show', { reason: this.noShowReason });
+            if (!r.ok) throw new Error(r.message || 'Could not submit no-show report.');
+            this.noShowReason = '';
+            await this.load();
+            toast('No-show report submitted');
+        } catch (e) {
+            this.error = e.message || 'Could not submit no-show report.';
+        } finally {
+            this.savingReport = false;
         }
     },
     async confirmJob() {
