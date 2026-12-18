@@ -1,6 +1,6 @@
 @extends('web.provider.layouts.app')
 @section('content')
-<div class="mx-auto max-w-5xl space-y-6">
+<div class="mx-auto max-w-6xl space-y-6">
     @if (session('status'))
         <div class="rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
@@ -35,22 +35,273 @@
         <p class="mt-3 text-xs text-slate-500">Your public map location is approximate for privacy. Exact location is shared only after a customer engages you.</p>
     </div>
 
-    <div class="card p-6">
+    <div>
         <h1 class="text-2xl font-extrabold">Welcome, {{ $driver->first_name ?: 'Provider' }}</h1>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Manage your services, check new customer requests, and track your jobs in one place.</p>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Everything you need for today, in one place.</p>
     </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <a href="{{ route('provider.engagements.index') }}" class="card p-4 hover:border-brand-300">
+            <div class="text-xs text-slate-500">New engagement requests</div>
+            <div class="mt-1 text-2xl font-extrabold">{{ $dashboard['new_engagement_requests'] }}</div>
+            <div class="mt-1 text-xs text-brand-600">Respond now</div>
+        </a>
+        <a href="{{ route('provider.engagements.index') }}" class="card p-4 hover:border-brand-300">
+            <div class="text-xs text-slate-500">Unread notifications</div>
+            <div class="mt-1 text-2xl font-extrabold">{{ $dashboard['unread_notifications'] }}</div>
+            <div class="mt-1 text-xs text-brand-600">{{ $dashboard['available_requests'] }} open marketplace requests</div>
+        </a>
+        <a href="{{ route('provider.jobs.index') }}" class="card p-4 hover:border-brand-300">
+            <div class="text-xs text-slate-500">Today's jobs</div>
+            <div class="mt-1 text-2xl font-extrabold">{{ count($dashboard['today_jobs']) }}</div>
+            <div class="mt-1 text-xs text-brand-600">{{ $jobCounts['active'] }} active overall</div>
+        </a>
+        <a href="{{ route('provider.reliability.index') }}" class="card p-4 hover:border-brand-300">
+            <div class="text-xs text-slate-500">Reliability</div>
+            <div class="mt-1 text-2xl font-extrabold">{{ $dashboard['reliability_percent'] !== null ? $dashboard['reliability_percent'] . '%' : '—' }}</div>
+            <div class="mt-1 text-xs text-brand-600">{{ $dashboard['badge'] ?: 'Keep performing well' }}</div>
+        </a>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+        <div class="card p-6 lg:col-span-2">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold">Ratings and reputation</h2>
+                    <p class="mt-1 text-sm text-slate-500">Your latest feedback and star breakdown.</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-3xl font-extrabold">{{ number_format((float) $dashboard['overall_rating'], 1) }}</div>
+                    <div class="text-xs text-slate-500">{{ $dashboard['reviews_count'] }} rating{{ $dashboard['reviews_count'] === 1 ? '' : 's' }}</div>
+                </div>
+            </div>
+            <div class="mt-3 text-lg text-amber-500">
+                @for($i = 1; $i <= 5; $i++)<span class="{{ $i <= (int) round((float) $dashboard['overall_rating']) ? 'text-amber-500' : 'text-slate-300' }}">★</span>@endfor
+            </div>
+            @php $maxStars = max(1, max(array_values($dashboard['rating_distribution']))); @endphp
+            <div class="mt-5 space-y-2">
+                @foreach([5,4,3,2,1] as $stars)
+                    @php $count = (int) ($dashboard['rating_distribution'][$stars] ?? 0); @endphp
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="w-8 font-semibold">{{ $stars }} ★</span>
+                        <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                            <div class="h-full rounded-full bg-amber-400" style="width: {{ (int) round(100 * $count / $maxStars) }}%"></div>
+                        </div>
+                        <span class="w-6 text-right text-slate-500">{{ $count }}</span>
+                    </div>
+                @endforeach
+            </div>
+            <div class="mt-5 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest rating</div>
+                @if($dashboard['latest_review'])
+                    <div class="mt-2 flex items-center gap-2">
+                        <span class="font-extrabold text-amber-500">{{ (int) $dashboard['latest_review']['rating'] }} ★</span>
+                        <span class="text-xs text-slate-500">{{ $dashboard['latest_review']['created_at'] ?? '' }}</span>
+                    </div>
+                    <p class="mt-2 text-sm text-slate-700 dark:text-slate-200">{{ $dashboard['latest_review']['text'] ?: 'No written reason was provided.' }}</p>
+                @else
+                    <p class="mt-2 text-sm text-slate-500">No ratings yet. Complete engagements to build your reputation.</p>
+                @endif
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
+                    <div class="text-xs text-slate-500">On time</div>
+                    <div class="font-bold">{{ $dashboard['on_time_percent'] !== null ? $dashboard['on_time_percent'] . '%' : '—' }}</div>
+                </div>
+                <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
+                    <div class="text-xs text-slate-500">No-show rate</div>
+                    <div class="font-bold">{{ $dashboard['no_show_rate'] !== null ? $dashboard['no_show_rate'] . '%' : '0%' }}</div>
+                </div>
+                <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
+                    <div class="text-xs text-slate-500">Response time</div>
+                    <div class="font-bold">{{ $dashboard['response_time_minutes'] !== null ? $dashboard['response_time_minutes'] . ' min' : '—' }}</div>
+                </div>
+            </div>
+            <div class="mt-4 text-sm text-slate-600 dark:text-slate-300">
+                <span class="font-semibold">{{ $dashboard['clients_served'] }}</span> total clients served ·
+                <span class="font-semibold">{{ $dashboard['completed_jobs'] }}</span> completed jobs
+            </div>
+        </div>
+
+        <div class="card p-6">
+            <h2 class="text-lg font-extrabold">Earnings summary</h2>
+            <p class="mt-1 text-sm text-slate-500">Read-only. Payouts are handled from your wallet.</p>
+            <div class="mt-4 space-y-3">
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                    <span class="text-sm text-slate-500">Today</span>
+                    <span class="font-bold">{{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['today'], 2) }}</span>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                    <span class="text-sm text-slate-500">This week</span>
+                    <span class="font-bold">{{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['week'], 2) }}</span>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                    <span class="text-sm text-slate-500">This month</span>
+                    <span class="font-bold">{{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['month'], 2) }}</span>
+                </div>
+                <div class="flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 dark:bg-slate-800">
+                    <span class="text-sm font-semibold">All time</span>
+                    <span class="font-extrabold">{{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['total'], 2) }}</span>
+                </div>
+            </div>
+            <div class="mt-4 rounded-xl border border-dashed border-slate-300 p-3 text-xs text-slate-500 dark:border-slate-700">
+                Wallet balance: {{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['wallet_balance'], 2) }}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+        <div class="card p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold">New engagement requests</h2>
+                    <p class="mt-1 text-sm text-slate-500">Customers waiting for your response.</p>
+                </div>
+                <a href="{{ route('provider.engagements.index') }}" class="btn-ghost !min-h-0 h-9 px-3 text-xs">View all</a>
+            </div>
+            @if(!empty($dashboard['new_engagement_jobs']))
+                <div class="mt-4 space-y-3">
+                    @foreach($dashboard['new_engagement_jobs'] as $job)
+                        <a href="{{ route('provider.engagements.show', $job['id']) }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 dark:border-slate-700">
+                            <div>
+                                <div class="font-semibold">{{ $job['title'] }}</div>
+                                <div class="text-xs text-slate-500">{{ $job['customer_name'] }} · {{ $job['scheduled_label'] }}</div>
+                            </div>
+                            <span class="rounded-full {{ $job['status_tone'] }} px-3 py-1 text-xs font-semibold">{{ $job['status_label'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <p class="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">No new engagement requests.</p>
+            @endif
+        </div>
+
+        <div class="card p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold">Notifications</h2>
+                    <p class="mt-1 text-sm text-slate-500">{{ $dashboard['unread_notifications'] }} unread.</p>
+                </div>
+                <a href="{{ route('provider.engagements.index') }}" class="btn-ghost !min-h-0 h-9 px-3 text-xs">Open inbox</a>
+            </div>
+            @if(!empty($dashboard['notifications']))
+                <div class="mt-4 space-y-3">
+                    @foreach($dashboard['notifications'] as $notification)
+                        <div class="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="font-semibold">{{ $notification['title'] }}</div>
+                                @if(empty($notification['read_at']))<span class="h-2 w-2 rounded-full bg-brand-500"></span>@endif
+                            </div>
+                            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $notification['body'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">No notifications yet.</p>
+            @endif
+        </div>
+    </div>
+
+    <div class="card p-6">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-extrabold">Today's jobs</h2>
+                <p class="mt-1 text-sm text-slate-500">Scheduled today or created today.</p>
+            </div>
+            <a href="{{ route('provider.jobs.index') }}" class="btn-ghost !min-h-0 h-9 px-3 text-xs">All jobs</a>
+        </div>
+        @if(!empty($dashboard['today_jobs']))
+            <div class="mt-4 grid gap-3 md:grid-cols-2">
+                @foreach($dashboard['today_jobs'] as $job)
+                    @php $jobRoute = $job['is_direct_engagement'] ? route('provider.engagements.show', $job['id']) : route('provider.jobs.show', $job['id']); @endphp
+                    <a href="{{ $jobRoute }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 dark:border-slate-700">
+                        <div>
+                            <div class="font-semibold">{{ $job['title'] }}</div>
+                            <div class="text-xs text-slate-500">{{ $job['customer_name'] }} · {{ $job['scheduled_label'] }}</div>
+                        </div>
+                        <span class="rounded-full {{ $job['status_tone'] }} px-3 py-1 text-xs font-semibold">{{ $job['status_label'] }}</span>
+                    </a>
+                @endforeach
+            </div>
+        @else
+            <p class="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">No jobs scheduled for today.</p>
+        @endif
+    </div>
+
+    @if(!empty($dashboard['pending_no_show_reports']))
+        <div class="card p-6 border-amber-300 dark:border-amber-700">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold">Pending no-show reports</h2>
+                    <p class="mt-1 text-sm text-slate-500">Respond within the deadline or dispute the claim.</p>
+                </div>
+                <a href="{{ route('provider.reliability.index') }}" class="btn-primary !min-h-0 h-9 px-3 text-xs">Respond</a>
+            </div>
+            <div class="mt-4 space-y-3">
+                @foreach($dashboard['pending_no_show_reports'] as $report)
+                    <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                        <div>
+                            <div class="font-semibold">Report #{{ $report['id'] }} · Job #{{ $report['booking_id'] }}</div>
+                            <div class="text-xs text-slate-500">{{ $report['reason'] ?: 'No reason supplied' }}</div>
+                            @if($report['response_due_at'])<div class="text-xs text-amber-600">Due {{ \Carbon\Carbon::parse($report['response_due_at'])->diffForHumans() }}</div>@endif
+                        </div>
+                        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{{ ucwords(str_replace('_', ' ', $report['status'])) }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    <div class="card p-6">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-extrabold">Private client history</h2>
+                <p class="mt-1 text-sm text-slate-500">Only you can see these client names. They are never shown on your public profile.</p>
+            </div>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-200">Private</span>
+        </div>
+        @if(!empty($dashboard['client_history']))
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="text-xs uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th class="py-2 pr-4">Client</th>
+                            <th class="py-2 pr-4">Date</th>
+                            <th class="py-2 pr-4">Service</th>
+                            <th class="py-2 pr-4">Status</th>
+                            <th class="py-2">Rating received</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($dashboard['client_history'] as $item)
+                            <tr class="border-t border-slate-200 dark:border-slate-700">
+                                <td class="py-3 pr-4 font-semibold">{{ $item['customer_name'] }}</td>
+                                <td class="py-3 pr-4 text-slate-500">{{ $item['date'] }}</td>
+                                <td class="py-3 pr-4">{{ $item['title'] }}</td>
+                                <td class="py-3 pr-4 text-slate-500">{{ $item['status_label'] }}</td>
+                                <td class="py-3">
+                                    @if($item['rating'])
+                                        <span class="font-bold text-amber-500">{{ $item['rating'] }} ★</span>
+                                        @if($item['rating_reason'])<div class="text-xs text-slate-500">{{ $item['rating_reason'] }}</div>@endif
+                                    @else
+                                        <span class="text-slate-400">Not rated</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p class="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">No completed client history yet.</p>
+        @endif
+    </div>
+
     <div class="grid gap-4 sm:grid-cols-4">
         <div class="card p-4"><div class="text-xs text-slate-500">Account</div><div class="mt-1 font-bold">{{ $driver->driver_admin_status == 1 ? 'Active' : 'Blocked' }}</div></div>
         <div class="card p-4"><div class="text-xs text-slate-500">Onboarding</div><div class="mt-1 font-bold">{{ ucfirst($status) }} ({{ $completeness }}%)</div></div>
         <div class="card p-4"><div class="text-xs text-slate-500">Can receive requests</div><div class="mt-1 font-bold">{{ $canReceive ? 'Yes' : 'No' }}</div></div>
         <div class="card p-4"><div class="text-xs text-slate-500">Wallet</div><div class="mt-1 font-bold">ZMW {{ number_format((float)($driver->wallet_money ?? 0), 2) }}</div></div>
-    </div>
-    <div class="card p-4 flex items-center justify-between gap-3">
-        <div>
-            <div class="font-semibold">Available requests</div>
-            <div class="text-sm text-slate-500">Browse web requests matching your services, availability, and radius.</div>
-        </div>
-        <a href="{{ route('provider.requests.index') }}" class="btn-primary">View requests</a>
     </div>
 
     <div class="card p-6">
@@ -89,13 +340,7 @@
             </div>
         @endif
     </div>
-    <div class="card p-4 flex items-center justify-between gap-3">
-        <div>
-            <div class="font-semibold">My jobs</div>
-            <div class="text-sm text-slate-500">{{ $jobCounts['active'] }} active job{{ $jobCounts['active'] === 1 ? '' : 's' }}. Update status and manage accepted work.</div>
-        </div>
-        <a href="{{ route('provider.jobs.index') }}" class="btn-primary">View jobs</a>
-    </div>
+
     <div class="card p-4 flex items-center justify-between gap-3">
         <div>
             <div class="font-semibold">Provider profile</div>

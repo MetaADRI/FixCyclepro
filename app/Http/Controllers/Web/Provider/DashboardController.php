@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Segment;
 use App\Models\ServiceType;
+use App\Services\Provider\ProviderDashboardService;
 use App\Services\Provider\ProviderJobLifecycleService;
 use App\Services\Provider\ProviderPresenceService;
 use Illuminate\Support\Facades\Auth;
@@ -13,8 +14,11 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __construct(private ProviderJobLifecycleService $jobs, private ProviderPresenceService $presence)
-    {
+    public function __construct(
+        private ProviderJobLifecycleService $jobs,
+        private ProviderPresenceService $presence,
+        private ProviderDashboardService $dashboard
+    ) {
     }
 
     public function index()
@@ -33,7 +37,8 @@ class DashboardController extends Controller
         $isActiveNow = (bool) ($driver->is_active_now ?? false);
         $shareLiveLocation = (bool) ($driver->share_live_location ?? false);
         $lastSeenAt = $driver->last_seen_at ?? null;
-        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices','isActiveNow','shareLiveLocation','lastSeenAt'));
+        $dashboard = $this->dashboard->build($driver);
+        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices','isActiveNow','shareLiveLocation','lastSeenAt','dashboard'));
     }
 
     private function topRequestedServices($driver): array

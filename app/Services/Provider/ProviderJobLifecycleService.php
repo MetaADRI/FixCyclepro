@@ -48,6 +48,26 @@ class ProviderJobLifecycleService
         ];
     }
 
+    public function listForDate(Driver $provider, Carbon $date, int $limit = 50)
+    {
+        $query = $this->baseQuery($provider);
+        $day = $date->toDateString();
+
+        if (Schema::hasColumn('bookings', 'later_booking_date')) {
+            $query->where(function ($q) use ($day) {
+                $q->whereDate('bookings.later_booking_date', $day)
+                    ->orWhere(function ($q2) use ($day) {
+                        $q2->whereNull('bookings.later_booking_date')
+                            ->whereDate('bookings.created_at', $day);
+                    });
+            });
+        } else {
+            $query->whereDate('bookings.created_at', $day);
+        }
+
+        return $query->orderBy('bookings.id')->limit($limit)->get();
+    }
+
     public function findForProvider(Driver $provider, int $bookingId): ?Booking
     {
         return $this->baseQuery($provider)->where('bookings.id', $bookingId)->first();

@@ -201,6 +201,22 @@ class ProviderJobLifecycleTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('provider_reliability_events', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedInteger('driver_id')->index();
+            $table->unsignedBigInteger('booking_id')->nullable();
+            $table->string('event_type', 40)->index();
+            $table->unsignedTinyInteger('severity')->default(0);
+            $table->unsignedInteger('minutes_value')->nullable();
+            $table->json('meta_json')->nullable();
+            $table->timestamp('occurred_at')->index();
+            $table->boolean('is_active')->default(true)->index();
+            $table->timestamp('reversed_at')->nullable();
+            $table->timestamps();
+
+            $table->unique(['booking_id', 'event_type']);
+        });
+
         Schema::create('provider_job_status_histories', function (Blueprint $table) {
             $table->bigIncrements('id');
             $table->unsignedInteger('booking_id');
@@ -218,7 +234,7 @@ class ProviderJobLifecycleTest extends TestCase
 
     private function dropTables(): void
     {
-        foreach (['provider_job_status_histories', 'bookings', 'drivers'] as $table) {
+        foreach (['provider_reliability_events', 'provider_job_status_histories', 'bookings', 'drivers'] as $table) {
             if (Schema::getConnection()->getDriverName() === 'pgsql') {
                 DB::statement("DROP TABLE IF EXISTS {$table} CASCADE");
             } else {
