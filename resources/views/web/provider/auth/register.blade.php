@@ -13,8 +13,8 @@
         <link rel="stylesheet" href="{{ asset('build/app.css') }}">
     @endif
 </head>
-<body class="min-h-screen bg-surface-muted text-slate-900 dark:text-white">
-    <main class="mx-auto flex min-h-screen max-w-5xl items-center p-4 sm:p-6">
+<body class="brand-glow min-h-screen bg-surface-muted text-slate-900 dark:text-white">
+    <main class="mx-auto flex min-h-screen max-w-5xl items-center p-4 py-10 sm:p-6">
         <div class="grid w-full gap-6 lg:grid-cols-2 lg:items-stretch">
             <section class="card hidden flex-col justify-between bg-gradient-to-br from-brand-600 to-brand-700 p-8 text-white lg:flex">
                 <div>

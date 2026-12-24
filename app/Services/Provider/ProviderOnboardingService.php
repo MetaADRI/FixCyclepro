@@ -38,6 +38,10 @@ class ProviderOnboardingService
                 'email' => $driver->email,
                 'phoneNumber' => $driver->phoneNumber,
                 'provider_bio' => $driver->provider_bio,
+                'provider_headline' => $driver->provider_headline ?? null,
+                'years_experience' => $driver->years_experience ?? null,
+                'provider_skills' => $driver->provider_skills ?? null,
+                'languages_known' => $driver->languages_known ?? null,
                 'profile_image' => $driver->profile_image,
                 'provider_type' => Schema::hasColumn('drivers', 'provider_type') ? ($driver->provider_type ?: 'individual') : 'individual',
                 'provider_business_name' => Schema::hasColumn('drivers', 'provider_business_name') ? $driver->provider_business_name : null,
@@ -210,6 +214,10 @@ class ProviderOnboardingService
         $weight(!empty($basic['last_name']));
         $weight(!empty($basic['email']) || !empty($basic['phoneNumber']));
         $weight(!empty($basic['provider_bio']), 1);
+        $weight(!empty($basic['provider_headline']), 1);
+        $weight(!empty($basic['years_experience']) && is_numeric($basic['years_experience']), 1);
+        $weight(!empty($basic['provider_skills']), 1);
+        $weight(!empty($basic['languages_known']), 1);
 
         $services = array_filter((array) data_get($payload, 'services.segment_ids', []));
         $weight(!empty($services), 2);
@@ -270,6 +278,10 @@ class ProviderOnboardingService
         if (!empty($basic['email'])) $driver->email = $basic['email'];
         if (!empty($basic['phoneNumber'])) $driver->phoneNumber = $basic['phoneNumber'];
         if (array_key_exists('provider_bio', $basic)) $driver->provider_bio = $basic['provider_bio'];
+        if (array_key_exists('provider_headline', $basic) && Schema::hasColumn('drivers', 'provider_headline')) $driver->provider_headline = $basic['provider_headline'];
+        if (array_key_exists('years_experience', $basic) && Schema::hasColumn('drivers', 'years_experience')) $driver->years_experience = $basic['years_experience'] !== '' ? $basic['years_experience'] : null;
+        if (array_key_exists('provider_skills', $basic) && Schema::hasColumn('drivers', 'provider_skills')) $driver->provider_skills = $basic['provider_skills'];
+        if (array_key_exists('languages_known', $basic) && Schema::hasColumn('drivers', 'languages_known')) $driver->languages_known = $basic['languages_known'];
         if (array_key_exists('provider_type', $basic) && Schema::hasColumn('drivers', 'provider_type')) $driver->provider_type = $basic['provider_type'] ?: 'individual';
         if (array_key_exists('provider_business_name', $basic) && Schema::hasColumn('drivers', 'provider_business_name')) $driver->provider_business_name = $basic['provider_business_name'];
         if (array_key_exists('provider_credentials_notes', $basic) && Schema::hasColumn('drivers', 'provider_credentials_notes')) $driver->provider_credentials_notes = $basic['provider_credentials_notes'];

@@ -29,14 +29,32 @@ This branch is creating to write the code for all-in-one (multi-segments).
 
 # Provider Web Demo (test DB)
 
-Demo accounts (after seeding `.env.testing` / `fixcycle_test`):
+Demo accounts (after seeding `.env.testing` / `fixcycle_test`; all use password `Password123!`):
 
-- Provider web: `provider.demo@fixcycle.test` / `Password123!` (`/provider/login`)
-- Customer web: `customer.demo@fixcycle.test` / `Password123!` (`/login`, then `/app`)
+Provider web (`/provider/login`) — 10 approved, 100%-complete Lusaka profiles with CV details:
 
-`ProviderWebDemoSeeder` is idempotent and seeds Lusaka service areas, the service catalog, about 40 providers across categories and neighbourhoods, extra customers, engagements in every status, several reviews, and two no-show cases. Provider `demo.02` to `demo.40` and customer `demo.02` to `demo.09` use the same password `Password123!` with their matching email prefix.
+| Email | Name | Craft | Neighbourhood |
+| --- | --- | --- | --- |
+| `provider.demo@fixcycle.test` | Mwamba Musonda | Electrician | Woodlands |
+| `provider.demo.02@fixcycle.test` | Chanda Phiri | Plumber | Kabulonga |
+| `provider.demo.03@fixcycle.test` | Banda Zulu | Carpenter/Woodworker | Chilenje |
+| `provider.demo.04@fixcycle.test` | Tembo Banda | Painter | Matero |
+| `provider.demo.05@fixcycle.test` | Ncube Mwale | Air-conditioning and refrigeration technician | Kalingalinga |
+| `provider.demo.06@fixcycle.test` | Sakala Chisenga | Appliance repair | Kabwata |
+| `provider.demo.07@fixcycle.test` | Mwila Lubasi | Phone repair | Garden |
+| `provider.demo.08@fixcycle.test` | Kachingwe Monze | Laptop/Computer repair | Roma |
+| `provider.demo.09@fixcycle.test` | Mulenga Mubanga | House cleaner | Olympia |
+| `provider.demo.10@fixcycle.test` | Hamaamba Siame | Solar installer | Kamwala |
 
-The seeded dataset includes providers close to the centre, three just outside the 10 km radius, and four outside Lusaka to prove exclusion. It also includes a mixture of Active, offline, and stale-heartbeat providers, varied ratings, prices, badges, and placeholder avatars that fall back to the standard no-image asset.
+Customer web (`/login`, then `/app`):
+
+- `customer.demo@fixcycle.test` (Demo Customer)
+- `customer.demo.02@fixcycle.test` (Chipo Banda)
+- `customer.demo.03@fixcycle.test` (Lusaka Mwila)
+
+`ProviderWebDemoSeeder` is idempotent and seeds the Lusaka service area and neighbourhoods, the service catalog, 10 complete Lusaka providers, 3 customers, engagements in every status, reviews, and two no-show cases. All provider coordinates stay inside the Lusaka bbox; exact GPS pinpoints are captured only when a provider activates from the dashboard with device location enabled.
+
+Local Leaflet assets in `public/js/leaflet` are loaded by `resources/views/web/partials/leaflet.blade.php`; no external CDN script is required for the map to initialise.
 
 Seed test DB (PowerShell):
 
@@ -64,8 +82,9 @@ $env:APP_ENV='testing'; $env:APP_ENV_FILE='.env.testing'; php vendor\phpunit\php
 Manual QA checklist:
 
 - On a touch device, swipe the provider card stack left and right; confirm cards do not scroll the page and that taps still open the profile.
-- Check the map with 40 markers: clusters/pins load quickly, stale and offline providers are not shown as Active, and blurred markers match the list.
+- Check the discovery map with 10 Lusaka markers: pins load from local Leaflet assets, bounded to Lusaka, and blurred markers match the list.
 - Throttle the browser to slow 3G and reload discovery; verify skeletons/placeholders, no layout jumps, no duplicate requests, and graceful empty/error states.
+- On provider onboarding and dashboard, enable device location and confirm the map zooms to the GPS pinpoint; deny permission and confirm manual placement or saved base location still works.
 - Pick a point inside Lusaka and outside Lusaka; confirm the radius filter, service-area message, and max-radius clamp behave correctly.
 - Confirm the customer cannot see a provider phone number or customer names before engagement or in the public profile.
 - Run a full booking as customer and provider using the demo logins: engage, accept with ETA, arrive, complete, customer confirm, rate, and verify the score and reliability percentage update.

@@ -68,6 +68,10 @@ class WebEngagementTest extends TestCase
             $table->decimal('provider_service_lng', 10, 7)->nullable();
             $table->string('provider_headline')->nullable();
             $table->text('provider_bio')->nullable();
+            $table->unsignedTinyInteger('years_experience')->nullable();
+            $table->text('provider_skills')->nullable();
+            $table->text('languages_known')->nullable();
+            $table->text('provider_credentials_notes')->nullable();
             $table->string('provider_verified_badge')->nullable();
             $table->decimal('provider_reliability_score', 10, 1)->nullable();
             $table->timestamp('is_suspended')->nullable();

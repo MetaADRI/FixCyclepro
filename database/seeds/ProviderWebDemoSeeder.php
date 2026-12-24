@@ -61,10 +61,7 @@ class ProviderWebDemoSeeder extends Seeder
 
     private function seedCustomers(int $merchantId): array
     {
-        $names = [
-            'Demo Customer', 'Chipo Banda', 'Lusaka Mwila', 'Musonda Phiri', 'Natasha Tembo',
-            'Kelvin Zulu', 'Ruth Ncube', 'Brian Kachingwe', 'Grace Sakala',
-        ];
+        $names = ['Demo Customer', 'Chipo Banda', 'Lusaka Mwila'];
         $ids = [];
         foreach ($names as $index => $fullName) {
             $email = $index === 0 ? 'customer.demo@fixcycle.test' : sprintf('customer.demo.%02d@fixcycle.test', $index + 1);
@@ -97,58 +94,49 @@ class ProviderWebDemoSeeder extends Seeder
 
     private function seedProviders(int $merchantId): array
     {
-        $categories = [
-            'Electrician', 'Plumber', 'Air Conditioning Repair', 'Appliance Repair', 'Phone Repair',
-            'Computer Repair', 'TV Repair', 'Carpenter', 'Painter', 'Roofer',
-            'Welder', 'Auto Mechanic', 'Cleaning Service', 'Gardening', 'Pest Control',
-            'Security Systems', 'Solar Installer', 'Curtains & Blinds', 'Furniture Repair', 'Water Delivery',
+        $profiles = [
+            ['first' => 'Mwamba', 'last' => 'Musonda', 'category' => 'Electrician', 'area' => 'Woodlands', 'years' => 12, 'skills' => 'House wiring, DB boards, Inverter installation, Fault finding', 'languages' => 'English, Bemba', 'credentials' => 'Certified electrician with 12 years residential and commercial experience.', 'rating' => 4.9, 'reviews' => 18, 'jobs' => 84, 'price' => 180],
+            ['first' => 'Chanda', 'last' => 'Phiri', 'category' => 'Plumber', 'area' => 'Kabulonga', 'years' => 9, 'skills' => 'Leak repair, Geyser installation, Drain unblocking, Bathroom fittings', 'languages' => 'English, Nyanja', 'credentials' => 'Trade-tested plumber with borehole and solar-geyser experience.', 'rating' => 4.8, 'reviews' => 14, 'jobs' => 72, 'price' => 160],
+            ['first' => 'Banda', 'last' => 'Zulu', 'category' => 'Carpenter/Woodworker', 'area' => 'Chilenje', 'years' => 15, 'skills' => 'Custom doors, Built-in wardrobes, Roof trusses, Furniture repair', 'languages' => 'English, Bemba, Nyanja', 'credentials' => 'Master carpenter; completed 100+ bespoke joinery jobs in Lusaka.', 'rating' => 4.9, 'reviews' => 16, 'jobs' => 96, 'price' => 220],
+            ['first' => 'Tembo', 'last' => 'Banda', 'category' => 'Painter', 'area' => 'Matero', 'years' => 7, 'skills' => 'Interior painting, Exterior rendering, Wall repairs, Colour matching', 'languages' => 'English, Bemba', 'credentials' => 'Interior and exterior painter with waterproofing certification.', 'rating' => 4.6, 'reviews' => 11, 'jobs' => 58, 'price' => 140],
+            ['first' => 'Ncube', 'last' => 'Mwale', 'category' => 'Air-conditioning and refrigeration technician', 'area' => 'Kalingalinga', 'years' => 10, 'skills' => 'AC servicing, Refrigerant recharge, Fridge repair, Cold-room setup', 'languages' => 'English, Nyanja', 'credentials' => 'HVAC and refrigeration technician; certified refrigerant handling.', 'rating' => 4.8, 'reviews' => 13, 'jobs' => 68, 'price' => 240],
+            ['first' => 'Sakala', 'last' => 'Chisenga', 'category' => 'Appliance repair', 'area' => 'Kabwata', 'years' => 8, 'skills' => 'Washing machines, Stoves, Microwave ovens, Dishwashers', 'languages' => 'English, Bemba', 'credentials' => 'White-goods technician with manufacturer diagnostic training.', 'rating' => 4.7, 'reviews' => 12, 'jobs' => 63, 'price' => 170],
+            ['first' => 'Mwila', 'last' => 'Lubasi', 'category' => 'Phone repair', 'area' => 'Garden', 'years' => 6, 'skills' => 'Screen replacement, Battery swaps, Charging ports, Water damage', 'languages' => 'English, Nyanja', 'credentials' => 'Mobile device repair specialist with data-recovery experience.', 'rating' => 4.9, 'reviews' => 21, 'jobs' => 110, 'price' => 120],
+            ['first' => 'Kachingwe', 'last' => 'Monze', 'category' => 'Laptop/Computer repair', 'area' => 'Roma', 'years' => 11, 'skills' => 'Laptop diagnostics, SSD upgrades, Networking, Data recovery', 'languages' => 'English, Bemba', 'credentials' => 'CompTIA A+ certified IT technician supporting homes and offices.', 'rating' => 4.8, 'reviews' => 15, 'jobs' => 79, 'price' => 190],
+            ['first' => 'Mulenga', 'last' => 'Mubanga', 'category' => 'House cleaner', 'area' => 'Olympia', 'years' => 5, 'skills' => 'Deep cleaning, Move-in cleaning, Laundry and ironing, Office cleaning', 'languages' => 'English, Nyanja', 'credentials' => 'Vetted domestic cleaning professional with eco-friendly products.', 'rating' => 4.7, 'reviews' => 17, 'jobs' => 92, 'price' => 130],
+            ['first' => 'Hamaamba', 'last' => 'Siame', 'category' => 'Solar installer', 'area' => 'Kamwala', 'years' => 13, 'skills' => 'Solar PV systems, Inverters, Battery storage, Backup wiring', 'languages' => 'English, Bemba, Nyanja', 'credentials' => 'Certified solar PV installer with 100+ Lusaka installations.', 'rating' => 5.0, 'reviews' => 19, 'jobs' => 88, 'price' => 260],
         ];
-        $firstNames = [
-            'Mwamba', 'Chanda', 'Phiri', 'Banda', 'Zulu', 'Tembo', 'Ncube', 'Sakala', 'Mwila', 'Kachingwe',
-            'Muzyamba', 'Sichone', 'Daka', 'Kapata', 'Lungu', 'Moyo', 'Njobvu', 'Shawa', 'Mulenga', 'Hamaamba',
-        ];
-        $lastNames = [
-            'Musonda', 'Kabila', 'Nshimbi', 'Zimba', 'Mwale', 'Chisenga', 'Lubasi', 'Monze', 'Mubanga', 'Siame',
-            'Kasongo', 'Mpombo', 'Chibwe', 'Mwenya', 'Nkhoma', 'Chansa', 'Bwalya', 'Mumpansha', 'Kunda', 'Sekete',
-        ];
-        $neighbourhoods = $this->lusakaNeighbourhoodCentres();
+        $centres = $this->lusakaNeighbourhoodCentres();
         $providers = [];
 
-        for ($i = 1; $i <= 40; $i++) {
-            $category = $categories[($i - 1) % count($categories)];
-            $first = $firstNames[($i - 1) % count($firstNames)];
-            $last = $lastNames[(($i - 1) * 7) % count($lastNames)];
+        foreach ($profiles as $index => $profile) {
+            $i = $index + 1;
             $email = $i === 1 ? 'provider.demo@fixcycle.test' : sprintf('provider.demo.%02d@fixcycle.test', $i);
-            $location = $this->providerLocation($i, $neighbourhoods);
-            $stale = $i % 7 === 0;
-            $offline = !$stale && $i % 5 === 0;
-            $active = !$stale && !$offline;
-            $rating = round(3.4 + ((($i * 3) % 16) / 10), 1);
-            $reviewCount = ($i * 3) % 19;
-            $jobs = 12 + ($i * 3);
-            $badge = $rating >= 4.7 && $reviewCount >= 10 ? 'Top Rated' : ($i % 9 === 0 ? 'Trusted' : ($i % 11 === 0 ? 'New' : null));
+            $location = $this->providerLocation($i, $centres, $profile['area']);
             $now = now();
             $data = [
                 'merchant_id' => $merchantId,
                 'driver_merchant_id' => $merchantId,
                 'country_area_id' => 1,
                 'driver_country_area_id' => 1,
-                'first_name' => $first,
-                'last_name' => $last,
+                'first_name' => $profile['first'],
+                'last_name' => $profile['last'],
                 'email' => $email,
                 'password' => Hash::make(self::DEMO_PASSWORD),
                 'phone' => '0955'.str_pad((string) (2000000 + $i), 7, '0', STR_PAD_LEFT),
                 'phone_number' => '0955'.str_pad((string) (2000000 + $i), 7, '0', STR_PAD_LEFT),
                 'phone_iso' => 'ZM',
-                'profile_image' => $i % 3 === 0 ? 'demo/avatars/provider-'.$i.'.png' : '',
+                'profile_image' => '',
                 'driver_admin_status' => 1,
                 'driver_delete' => 0,
-                'driver_available' => $active ? 1 : 0,
+                'driver_available' => 1,
                 'driver_email_verified' => 1,
+                'provider_onboarding_status' => 'approved',
+                'provider_profile_completeness' => 100,
                 'provider_can_receive_requests' => 1,
-                'is_active_now' => $active ? 1 : 0,
-                'last_seen_at' => $active ? $now : $now->copy()->subMinutes($stale ? 35 : 12),
-                'active_since_at' => $active ? $now->copy()->subMinutes(4) : null,
+                'is_active_now' => 1,
+                'last_seen_at' => $now,
+                'active_since_at' => $now->copy()->subMinutes(4),
                 'share_live_location' => 0,
                 'location_source' => 'base',
                 'provider_service_lat' => $location['lat'],
@@ -157,13 +145,17 @@ class ProviderWebDemoSeeder extends Seeder
                 'current_longitude' => $location['lng'],
                 'service_location' => $location['name'].', Lusaka',
                 'provider_service_radius_km' => 10,
-                'provider_reliability_score' => 70 + ($i % 30),
-                'rating' => $rating,
-                'total_rating' => $reviewCount,
-                'total_trips' => $jobs,
-                'provider_headline' => $category.' in '.$location['name'],
-                'provider_bio' => 'Demo '.$category.' serving '.$location['name'].' and nearby neighbourhoods.',
-                'provider_verified_badge' => $i % 4 === 0 ? 'Verified' : null,
+                'provider_reliability_score' => 85 + ($i % 15),
+                'rating' => $profile['rating'],
+                'total_rating' => $profile['reviews'],
+                'total_trips' => $profile['jobs'],
+                'provider_headline' => $profile['category'].' in '.$location['name'],
+                'provider_bio' => $profile['credentials'],
+                'years_experience' => $profile['years'],
+                'provider_skills' => $profile['skills'],
+                'languages_known' => $profile['languages'],
+                'provider_credentials_notes' => $profile['credentials'],
+                'provider_verified_badge' => 'Verified',
                 'is_suspended' => null,
                 'created_at' => $now->copy()->subDays(90 - $i),
                 'updated_at' => $now,
@@ -172,16 +164,16 @@ class ProviderWebDemoSeeder extends Seeder
             $providers[] = [
                 'id' => $id,
                 'email' => $email,
-                'category' => $category,
-                'name' => $first.' '.$last,
+                'category' => $profile['category'],
+                'name' => $profile['first'].' '.$profile['last'],
                 'lat' => $location['lat'],
                 'lng' => $location['lng'],
                 'area' => $location['name'],
-                'rating' => $rating,
-                'review_count' => $reviewCount,
-                'jobs' => $jobs,
-                'badge' => $badge,
-                'price' => 120 + (($i - 1) % 8) * 35,
+                'rating' => $profile['rating'],
+                'review_count' => $profile['reviews'],
+                'jobs' => $profile['jobs'],
+                'badge' => $profile['rating'] >= 4.8 ? 'Top Rated' : 'Verified',
+                'price' => $profile['price'],
             ];
         }
 
@@ -217,28 +209,19 @@ class ProviderWebDemoSeeder extends Seeder
         ];
     }
 
-    private function providerLocation(int $i, array $centres): array
+    private function providerLocation(int $i, array $centres, ?string $area = null): array
     {
-        if ($i >= 34 && $i <= 36) {
-            return [
-                'name' => 'Outside 10 km radius',
-                'lat' => round(-15.5100 + (($i - 34) * 0.004), 6),
-                'lng' => round(28.3120 + (($i - 34) * 0.003), 6),
-            ];
-        }
-        $outside = [
-            37 => ['name' => 'Ndola', 'lat' => -12.9587, 'lng' => 28.6366],
-            38 => ['name' => 'Kitwe', 'lat' => -12.8020, 'lng' => 28.2080],
-            39 => ['name' => 'Livingstone', 'lat' => -17.8419, 'lng' => 25.8543],
-            40 => ['name' => 'Kafue', 'lat' => -15.7540, 'lng' => 28.1530],
-        ];
-        if (isset($outside[$i])) {
-            return $outside[$i];
-        }
-
         $base = $centres[($i - 1) % count($centres)];
-        $jitterLat = sin($i * 1.7) * 0.003;
-        $jitterLng = cos($i * 1.3) * 0.003;
+        if ($area !== null) {
+            foreach ($centres as $centre) {
+                if ($centre['name'] === $area) {
+                    $base = $centre;
+                    break;
+                }
+            }
+        }
+        $jitterLat = sin($i * 1.7) * 0.002;
+        $jitterLng = cos($i * 1.3) * 0.002;
 
         return [
             'name' => $base['name'],

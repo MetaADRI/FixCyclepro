@@ -38,7 +38,14 @@ class DashboardController extends Controller
         $shareLiveLocation = (bool) ($driver->share_live_location ?? false);
         $lastSeenAt = $driver->last_seen_at ?? null;
         $dashboard = $this->dashboard->build($driver);
-        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices','isActiveNow','shareLiveLocation','lastSeenAt','dashboard'));
+        $area = app(\App\Services\Provider\ServiceAreaService::class)->enabledAreas()->first();
+        $mapBounds = ($area && $area->min_lat !== null && $area->max_lat !== null && $area->min_lng !== null && $area->max_lng !== null)
+            ? [[(float)$area->min_lat, (float)$area->min_lng], [(float)$area->max_lat, (float)$area->max_lng]]
+            : [[-15.65, 28.05], [-15.20, 28.55]];
+        $effective = $this->presence->effectiveLocation($driver);
+        $mapLat = $effective['lat'] ?? -15.4167;
+        $mapLng = $effective['lng'] ?? 28.2833;
+        return view('web.provider.dashboard.index', compact('driver','status','completeness','canReceive','jobCounts','topRequestedServices','isActiveNow','shareLiveLocation','lastSeenAt','dashboard','mapBounds','mapLat','mapLng'));
     }
 
     private function topRequestedServices($driver): array

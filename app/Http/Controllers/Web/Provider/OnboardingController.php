@@ -26,7 +26,11 @@ class OnboardingController extends Controller
         $serviceTypes = $service->availableServiceTypes($driver, $selectedSegmentIds);
         $completeness = $service->calculateCompleteness($driver, $payload, $steps);
         $missing = $service->missingRequirements($driver, $payload, $steps);
-        return view('web.provider.onboarding.index', compact('driver','draft','payload','steps','step','segments','serviceTypes','completeness','missing'));
+        $area = app(\App\Services\Provider\ServiceAreaService::class)->enabledAreas()->first();
+        $mapBounds = ($area && $area->min_lat !== null && $area->max_lat !== null && $area->min_lng !== null && $area->max_lng !== null)
+            ? [[(float)$area->min_lat, (float)$area->min_lng], [(float)$area->max_lat, (float)$area->max_lng]]
+            : [[-15.65, 28.05], [-15.20, 28.55]];
+        return view('web.provider.onboarding.index', compact('driver','draft','payload','steps','step','segments','serviceTypes','completeness','missing','mapBounds'));
     }
 
     public function save(Request $request, ProviderOnboardingService $service)
@@ -86,6 +90,10 @@ class OnboardingController extends Controller
                 'email' => ['nullable','email','max:191'],
                 'phoneNumber' => ['nullable','string','max:30'],
                 'provider_bio' => ['nullable','string','max:2000'],
+                'provider_headline' => ['nullable','string','max:191'],
+                'years_experience' => ['nullable','integer','min:0','max:60'],
+                'provider_skills' => ['nullable','string','max:1000'],
+                'languages_known' => ['nullable','string','max:500'],
                 'profile_image' => ['nullable','image','max:5120'],
                 'provider_type' => ['nullable','string','in:individual,business'],
                 'provider_business_name' => ['nullable','string','max:191'],

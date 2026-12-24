@@ -43,6 +43,9 @@ class ProviderProfileService
             'photo' => $driver->profile_image ? get_image($driver->profile_image,'driver',$driver->merchant_id) : null,
             'headline' => $driver->provider_headline ?? null,
             'bio' => $driver->provider_bio ?? null,
+            'years_experience' => $driver->years_experience !== null && $driver->years_experience !== '' ? (int) $driver->years_experience : null,
+            'skills' => $this->skills($driver),
+            'credentials_notes' => $driver->provider_credentials_notes ?? null,
             'verified' => !empty($driver->provider_verified_badge) || ((int)($driver->driver_admin_status ?? 0) === 1),
             'badge' => $cred['badge'] ?? $driver->provider_verified_badge ?? null,
             'rating' => $avg,
@@ -181,6 +184,16 @@ class ProviderProfileService
                 'currency' => $r->currency ?: 'ZMW',
             ];
         })->all();
+    }
+
+    private function skills(Driver $driver): array
+    {
+        $raw = $driver->provider_skills ?? null;
+        if (is_array($raw)) return array_values(array_filter(array_map('trim', $raw)));
+        if (!is_string($raw) || trim($raw) === '') return [];
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) return array_values(array_filter(array_map('trim', $decoded)));
+        return array_values(array_filter(array_map('trim', explode(',', $raw))));
     }
 
     private function languages(Driver $driver): array

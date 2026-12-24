@@ -13,18 +13,22 @@
         <link rel="stylesheet" href="{{ asset('build/app.css') }}">
     @endif
 </head>
-<body class="min-h-screen bg-surface-muted text-slate-900 dark:text-white">
-    <main class="mx-auto flex min-h-screen max-w-md items-center p-4">
-        <div class="card w-full p-6">
-            <div class="flex items-center gap-3">
-                <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-12 w-12 object-contain dark:hidden">
-                <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-12 w-12 object-contain dark:block">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fixcycle</p>
-                    <h1 class="text-2xl font-extrabold">Provider sign in</h1>
-                </div>
+<body class="brand-glow min-h-screen bg-surface-muted text-slate-900 dark:text-white">
+    <main class="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-4 py-10">
+        <a href="/" class="mb-8 flex flex-col items-center gap-3" aria-label="{{ config('app.name', 'Fixcycle') }} home">
+            <img src="{{ asset('images/fixcycle-logo.png') }}" alt="{{ config('app.name', 'Fixcycle') }}" class="h-24 w-24 object-contain dark:hidden">
+            <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="hidden h-24 w-24 object-contain dark:block">
+            <div class="text-center">
+                <p class="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">Fixcycle</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Provider workspace</p>
             </div>
-            <p class="mt-3 text-sm text-slate-500">Sign in to manage your services, requests, and jobs.</p>
+        </a>
+        <div class="card w-full p-6 sm:p-8">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-brand-600">Provider account</p>
+                <h1 class="mt-1 text-2xl font-extrabold">Sign in</h1>
+            </div>
+            <p class="mt-2 text-sm text-slate-500">Manage your services, requests, and jobs in one place.</p>
             @if ($errors->any())
                 <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
             @endif

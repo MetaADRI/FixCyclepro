@@ -1,6 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 window.L = L;
+window.dispatchEvent(new Event('fixcycle:leaflet-ready'));
 import Alpine from 'alpinejs';
 import api, {
     isLoggedIn,

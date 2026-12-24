@@ -5,6 +5,44 @@
         <div class="rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
 
+    <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card dark:border-slate-700 dark:bg-slate-900">
+        <div class="bg-gradient-to-r from-brand-600 to-brand-700 px-6 py-6 text-white sm:px-8">
+            <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                <div class="flex items-start gap-4">
+                    <div class="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20 sm:flex">
+                        <img src="{{ asset('images/fixcycle-logo-dark.png') }}" alt="" aria-hidden="true" class="h-9 w-9 object-contain">
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-white/80">Fixcycle Provider</p>
+                        <h1 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Welcome, {{ $driver->first_name ?: 'Provider' }}</h1>
+                        <p class="mt-2 max-w-2xl text-sm text-white/85">Everything you need for today, in one place. Manage requests, jobs, and your reputation.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('provider.requests.index') }}" class="inline-flex min-h-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm">Find requests</a>
+                    <a href="{{ route('provider.onboarding.index') }}" class="inline-flex min-h-0 items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/15">Edit profile</a>
+                </div>
+            </div>
+        </div>
+        <div class="grid gap-px bg-slate-200 dark:bg-slate-700 sm:grid-cols-3">
+            <div class="bg-white px-5 py-4 dark:bg-slate-900">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</div>
+                <div class="mt-1 flex items-center gap-2 font-bold {{ $isActiveNow ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-200' }}">
+                    <span class="inline-block h-2.5 w-2.5 rounded-full {{ $isActiveNow ? 'bg-green-500' : 'bg-slate-400' }}"></span>
+                    {{ $isActiveNow ? 'Active now' : 'Offline' }}
+                </div>
+            </div>
+            <div class="bg-white px-5 py-4 dark:bg-slate-900">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Rating</div>
+                <div class="mt-1 font-bold"><span class="text-amber-500">★</span> {{ number_format((float) $dashboard['overall_rating'], 1) }} <span class="text-sm font-medium text-slate-500">({{ $dashboard['reviews_count'] }})</span></div>
+            </div>
+            <div class="bg-white px-5 py-4 dark:bg-slate-900">
+                <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">This month</div>
+                <div class="mt-1 font-bold">{{ $dashboard['earnings']['currency'] }} {{ number_format($dashboard['earnings']['month'], 2) }}</div>
+            </div>
+        </div>
+    </div>
+
     <div class="card p-6 border-2 {{ $isActiveNow ? 'border-green-300 bg-green-50/40 dark:border-green-700 dark:bg-green-900/10' : 'border-slate-200 dark:border-slate-700' }}">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -20,24 +58,37 @@
                     Auto-off after {{ (int) config('web.provider_auto_off_hours', 8) }} hours or {{ (int) config('web.provider_heartbeat_timeout_minutes', 10) }} minutes without a heartbeat.
                 </p>
             </div>
-            <form method="POST" action="{{ route('provider.availability.toggle') }}" class="space-y-3 min-w-[220px]">
+            <form id="provider-availability-form" method="POST" action="{{ route('provider.availability.toggle') }}" class="space-y-3 min-w-[220px]">
                 @csrf
                 <input type="hidden" name="is_active_now" value="{{ $isActiveNow ? 0 : 1 }}">
+                <input type="hidden" id="provider-gps-lat" name="lat" value="">
+                <input type="hidden" id="provider-gps-lng" name="lng" value="">
                 <label class="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="share_live_location" value="1" {{ $shareLiveLocation ? 'checked' : '' }} class="rounded">
                     <span>Share my live location while active</span>
                 </label>
-                <button type="submit" class="btn-primary w-full {{ $isActiveNow ? '!bg-slate-700 hover:!bg-slate-800' : '' }}">
+                <button id="provider-availability-btn" type="submit" class="btn-primary w-full {{ $isActiveNow ? '!bg-slate-700 hover:!bg-slate-800' : '' }}">
                     {{ $isActiveNow ? 'Go offline' : 'Go active now' }}
                 </button>
             </form>
         </div>
-        <p class="mt-3 text-xs text-slate-500">Your public map location is approximate for privacy. Exact location is shared only after a customer engages you.</p>
+        <p id="provider-gps-status" class="mt-2 text-xs text-slate-500">Turn on device location and tap “Go active now” to zoom to your exact GPS position. If location is off, we use your manually saved service location.</p>
+        <p class="mt-1 text-xs text-slate-500">Your public map location is approximate for privacy. Exact location is shared only after a customer engages you.</p>
     </div>
 
-    <div>
-        <h1 class="text-2xl font-extrabold">Welcome, {{ $driver->first_name ?: 'Provider' }}</h1>
-        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Everything you need for today, in one place.</p>
+    <div class="card p-6">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-lg font-extrabold">Your live location map</h2>
+                <p class="mt-0.5 text-xs text-slate-500">Map stays within the Lusaka service area. GPS pinpoint is used while you are active.</p>
+            </div>
+            <button type="button" id="provider-refresh-gps" class="btn-ghost !min-h-0 px-4 py-2 text-sm">Refresh GPS pinpoint</button>
+        </div>
+        <div class="relative mt-4">
+            <div id="provider-dashboard-map" class="h-72 w-full rounded-xl border border-slate-200 dark:border-slate-700"></div>
+            <div id="provider-dashboard-map-status" class="fix-map-status hidden"></div>
+        </div>
+        <p id="provider-location-summary" class="mt-2 text-xs text-slate-500">Location source: {{ $shareLiveLocation ? 'live GPS' : 'saved service location' }} ({{ number_format($mapLat, 5) }}, {{ number_format($mapLng, 5) }}).</p>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -349,4 +400,68 @@
         <a href="{{ route('provider.onboarding.index') }}" class="btn-primary">Edit onboarding</a>
     </div>
 </div>
+<script>
+(function(){
+  const bounds = @json($mapBounds);
+  const center = [{{ (float)$mapLat }}, {{ (float)$mapLng }}];
+  const form = document.getElementById('provider-availability-form');
+  const btn = document.getElementById('provider-availability-btn');
+  const gpsStatus = document.getElementById('provider-gps-status');
+  const latInput = document.getElementById('provider-gps-lat');
+  const lngInput = document.getElementById('provider-gps-lng');
+  const mapStatus = document.getElementById('provider-dashboard-map-status');
+  const summary = document.getElementById('provider-location-summary');
+  let map = null, marker = null, circle = null;
+
+  function sync(latlng, zoom, label){
+    if(marker) marker.setLatLng(latlng);
+    if(circle) circle.setLatLng(latlng);
+    if(map && zoom) map.setView(latlng, zoom);
+    if(summary) summary.textContent = label + ' ('+Number(latlng.lat).toFixed(5)+', '+Number(latlng.lng).toFixed(5)+').';
+  }
+  window.FixMap.whenReady(function(){
+    map = window.FixMap.create('provider-dashboard-map', {center:center,zoom:14,minZoom:11,maxBounds:bounds});
+    if(!map){ if(mapStatus){ mapStatus.textContent='Map could not load. Please refresh.'; mapStatus.classList.remove('hidden'); } return; }
+    marker = window.L.marker(center).addTo(map);
+    circle = window.L.circle(center, {radius:10000}).addTo(map);
+  }, function(){ if(mapStatus){ mapStatus.textContent='Map could not load. Please refresh.'; mapStatus.classList.remove('hidden'); } });
+
+  function requestGps(done){
+    if(!navigator.geolocation){
+      if(gpsStatus) gpsStatus.textContent = 'Device location is unavailable or turned off. Set your location manually in onboarding, or continue using your saved service location.';
+      done(null); return;
+    }
+    if(gpsStatus) gpsStatus.textContent = 'Requesting your device location... allow location access when prompted.';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      const latlng = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+      const label = 'GPS pinpoint · accuracy ~'+Math.round(pos.coords.accuracy||0)+' m';
+      sync(latlng, 16, label);
+      if(mapStatus){ mapStatus.textContent = label; mapStatus.classList.remove('hidden'); }
+      if(gpsStatus) gpsStatus.textContent = 'GPS location on. Exact position captured and zoomed on the map.';
+      done({lat:latlng.lat, lng:latlng.lng});
+    }, function(err){
+      const reason = err && err.code === 1 ? 'Location permission was denied.' : 'Could not read your GPS location.';
+      if(gpsStatus) gpsStatus.textContent = reason+' Enable location in your browser settings or set your location manually in onboarding.';
+      done(null);
+    }, {enableHighAccuracy:true, timeout:12000, maximumAge:0});
+  }
+  if(form){
+    form.addEventListener('submit', function(e){
+      const activating = form.querySelector('input[name="is_active_now"]').value === '1';
+      if(!activating || latInput.value) return;
+      e.preventDefault();
+      btn.disabled = true;
+      btn.textContent = 'Locating...';
+      requestGps(function(coords){
+        btn.disabled = false;
+        btn.textContent = 'Go active now';
+        if(coords){ latInput.value = Number(coords.lat).toFixed(7); lngInput.value = Number(coords.lng).toFixed(7); }
+        form.submit();
+      });
+    });
+  }
+  const refresh = document.getElementById('provider-refresh-gps');
+  if(refresh) refresh.addEventListener('click', function(){ requestGps(function(){}); });
+})();
+</script>
 @endsection

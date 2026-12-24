@@ -51,6 +51,16 @@
                     <div><label class="mb-1 block text-sm font-medium">Business name (optional)</label><input name="provider_business_name" class="input w-full" value="{{ old('provider_business_name', data_get($payload,'basic_profile.provider_business_name')) }}"></div>
                 </div>
                 <div><label class="mb-1 block text-sm font-medium">Bio</label><textarea name="provider_bio" rows="4" class="input w-full">{{ old('provider_bio', data_get($payload,'basic_profile.provider_bio')) }}</textarea></div>
+                <div class="rounded-2xl border border-brand-200 bg-brand-50/40 p-4 dark:border-brand-800 dark:bg-brand-600/5">
+                    <p class="text-sm font-bold">Professional CV details</p>
+                    <p class="mt-0.5 text-xs text-slate-500">Customers see these on your public profile to judge your experience and skills.</p>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div class="sm:col-span-2"><label class="mb-1 block text-sm font-medium">Headline</label><input name="provider_headline" class="input w-full" value="{{ old('provider_headline', data_get($payload,'basic_profile.provider_headline')) }}" placeholder="e.g. Licensed plumber · 8 years experience"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Years of experience</label><input name="years_experience" type="number" min="0" max="60" class="input w-full" value="{{ old('years_experience', data_get($payload,'basic_profile.years_experience')) }}" placeholder="e.g. 8"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Languages (comma separated)</label><input name="languages_known" class="input w-full" value="{{ old('languages_known', data_get($payload,'basic_profile.languages_known')) }}" placeholder="English, Bemba, Nyanja"></div>
+                        <div class="sm:col-span-2"><label class="mb-1 block text-sm font-medium">Skills (comma separated)</label><input name="provider_skills" class="input w-full" value="{{ old('provider_skills', data_get($payload,'basic_profile.provider_skills')) }}" placeholder="Pipe fitting, Leak repair, Bathroom installations, Geyser servicing"></div>
+                    </div>
+                </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div><label class="mb-1 block text-sm font-medium">Profile image</label><input type="file" name="profile_image" accept="image/*" class="block w-full text-sm"></div>
                     <div><label class="mb-1 block text-sm font-medium">Credentials/certificates (optional)</label><input type="file" name="provider_credentials_file" class="block w-full text-sm"><p class="mt-1 text-xs text-slate-500">Optional. Can earn a Verified badge after review.</p></div>
@@ -111,13 +121,29 @@
                     </div>
                 </div>
             @elseif($step === 'location')
+                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <p class="text-sm font-bold">Pinpoint your service location</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Turn on device location so we zoom straight to your exact GPS position, or click the map / enter coordinates manually.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="provider-use-gps" class="btn-primary !min-h-0 px-4 py-2 text-sm">Use my GPS location</button>
+                            <button type="button" id="provider-manual-pin" class="btn-ghost !min-h-0 px-4 py-2 text-sm">Set manually</button>
+                        </div>
+                    </div>
+                    <p id="provider-geo-status" class="mt-3 text-xs text-slate-600 dark:text-slate-300">Location is off. Enable location on your device, or set your location manually using the map or the fields below.</p>
+                </div>
                 <div class="grid gap-4 md:grid-cols-3">
                     <div><label class="mb-1 block text-sm font-medium">Latitude</label><input id="provider-lat" name="provider_service_lat" class="input w-full" value="{{ old('provider_service_lat', data_get($payload,'location.provider_service_lat')) }}" required></div>
                     <div><label class="mb-1 block text-sm font-medium">Longitude</label><input id="provider-lng" name="provider_service_lng" class="input w-full" value="{{ old('provider_service_lng', data_get($payload,'location.provider_service_lng')) }}" required></div>
                     <div><label class="mb-1 block text-sm font-medium">Service radius (km)</label><input id="provider-radius" name="provider_service_radius_km" type="number" min="1" max="100" step="0.1" class="input w-full" value="{{ old('provider_service_radius_km', data_get($payload,'location.provider_service_radius_km',20)) }}" required></div>
                 </div>
-                <div id="provider-map" class="h-80 w-full rounded-xl border border-slate-200 dark:border-slate-700"></div>
-                <p class="text-xs text-slate-500">Click map to set your service location. Radius is stored for matching and display.</p>
+                <div class="relative">
+                    <div id="provider-map" class="h-80 w-full rounded-xl border border-slate-200 dark:border-slate-700"></div>
+                    <div id="provider-map-status" class="fix-map-status hidden"></div>
+                </div>
+                <p class="text-xs text-slate-500">Click the map to move your pin. Only locations within the Lusaka service area are accepted. Your exact GPS position is private until a customer engages you.</p>
             @elseif($step === 'availability')
                 <div class="space-y-3">
                     @foreach(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'] as $day)
@@ -172,28 +198,54 @@
 </div>
 
 @if($step === 'location')
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (function(){
-  var latInput = document.getElementById('provider-lat');
-  var lngInput = document.getElementById('provider-lng');
-  var radiusInput = document.getElementById('provider-radius');
-  var lat = parseFloat(latInput.value || '-15.3875');
-  var lng = parseFloat(lngInput.value || '28.3228');
-  var map = L.map('provider-map').setView([lat, lng], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
-  var marker = L.marker([lat, lng], {draggable:true}).addTo(map);
-  var circle = L.circle([lat, lng], {radius: (parseFloat(radiusInput.value || '20') * 1000)}).addTo(map);
-  function sync(latlng){
-    latInput.value = latlng.lat.toFixed(7);
-    lngInput.value = latlng.lng.toFixed(7);
-    marker.setLatLng(latlng);
-    circle.setLatLng(latlng);
+  const bounds = @json($mapBounds);
+  const latInput = document.getElementById('provider-lat');
+  const lngInput = document.getElementById('provider-lng');
+  const radiusInput = document.getElementById('provider-radius');
+  const status = document.getElementById('provider-geo-status');
+  const mapStatus = document.getElementById('provider-map-status');
+  const gpsBtn = document.getElementById('provider-use-gps');
+  const manualBtn = document.getElementById('provider-manual-pin');
+  let map = null, marker = null, circle = null;
+
+  function setStatus(msg, err){ status.textContent = msg; status.className = 'mt-3 text-xs ' + (err ? 'text-red-600 font-medium' : 'text-slate-600 dark:text-slate-300'); }
+  function sync(latlng, zoom){
+    latInput.value = Number(latlng.lat).toFixed(7);
+    lngInput.value = Number(latlng.lng).toFixed(7);
+    if(marker) marker.setLatLng(latlng);
+    if(circle) circle.setLatLng(latlng);
+    if(map && zoom) map.setView(latlng, zoom);
   }
-  marker.on('dragend', function(e){ sync(e.target.getLatLng()); });
-  map.on('click', function(e){ sync(e.latlng); });
-  radiusInput.addEventListener('change', function(){ circle.setRadius((parseFloat(radiusInput.value || '20') || 20) * 1000); });
+  window.FixMap.whenReady(function(){
+    map = window.FixMap.create('provider-map', {center:[-15.4167,28.2833],zoom:12,minZoom:11,maxBounds:bounds});
+    if(!map){ setStatus('Map library failed to load. Please refresh the page.', true); return; }
+    const lat = parseFloat(latInput.value || '-15.4167');
+    const lng = parseFloat(lngInput.value || '28.2833');
+    marker = window.L.marker([lat,lng], {draggable:true}).addTo(map);
+    circle = window.L.circle([lat,lng], {radius:(parseFloat(radiusInput.value||'10')||10)*1000}).addTo(map);
+    map.on('click', function(e){ sync(e.latlng); setStatus('Location pin set manually at '+latInput.value+', '+lngInput.value+'.'); });
+    marker.on('dragend', function(e){ sync(e.target.getLatLng()); setStatus('Location pin moved to '+latInput.value+', '+lngInput.value+'.'); });
+    radiusInput.addEventListener('change', function(){ circle.setRadius((parseFloat(radiusInput.value||'10')||10)*1000); });
+    if(latInput.value && lngInput.value){ map.setView([lat,lng], 13); }
+  }, function(){ setStatus('Map library failed to load. Please refresh the page.', true); });
+
+  function requestGps(){
+    if(!navigator.geolocation){ setStatus('Device location is not supported by this browser. Set your location manually by clicking the map or entering coordinates.', true); return; }
+    setStatus('Requesting your device location... allow location access when prompted.');
+    navigator.geolocation.getCurrentPosition(function(pos){
+      const latlng = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+      sync(latlng, 16);
+      setStatus('GPS location on. Map zoomed to your exact position ('+latInput.value+', '+lngInput.value+').');
+      if(mapStatus){ mapStatus.textContent = 'GPS pinpoint'; mapStatus.classList.remove('hidden'); }
+    }, function(err){
+      const reason = err && err.code === 1 ? 'Location permission was denied.' : 'Could not read your GPS location.';
+      setStatus(reason+' Turn on location in your browser settings, or set your location manually by clicking the map or entering coordinates below.', true);
+    }, {enableHighAccuracy:true, timeout:12000, maximumAge:0});
+  }
+  gpsBtn.addEventListener('click', requestGps);
+  manualBtn.addEventListener('click', function(){ setStatus('Click anywhere on the map to place your pin, or type latitude and longitude below.'); if(map) map.setView([-15.4167,28.2833], 12); });
 })();
 </script>
 @endif

@@ -16,6 +16,7 @@
     <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
+    @include('web.partials.leaflet')
     @if (file_exists(public_path('build/manifest.json')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else

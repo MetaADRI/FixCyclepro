@@ -24,7 +24,9 @@ class ProviderOnboardingTest extends TestCase
         Schema::create('merchants', function (Blueprint $table) { $table->increments('id'); $table->string('name')->nullable(); $table->timestamps(); });
         Schema::create('segment_groups', function (Blueprint $table) { $table->increments('id'); $table->string('group_name'); $table->tinyInteger('status')->default(1); $table->timestamps(); });
         Schema::create('segments', function (Blueprint $table) { $table->increments('id'); $table->string('slag',50)->nullable(); $table->tinyInteger('sub_group_for_app')->nullable(); $table->tinyInteger('sub_group_for_admin')->nullable(); $table->unsignedInteger('segment_group_id'); $table->tinyInteger('is_coming_soon')->nullable(); $table->string('icon')->nullable(); $table->string('name')->nullable(); $table->timestamps(); });
+        Schema::create('segment_translations', function (Blueprint $table) { $table->increments('id'); $table->unsignedInteger('segment_id'); $table->unsignedInteger('merchant_id')->nullable(); $table->string('locale',10)->nullable(); $table->string('name')->nullable(); $table->timestamps(); });
         Schema::create('service_types', function (Blueprint $table) { $table->increments('id'); $table->unsignedInteger('merchant_id')->nullable(); $table->unsignedInteger('segment_id')->nullable(); $table->string('serviceName')->nullable(); $table->tinyInteger('serviceStatus')->default(1); $table->timestamps(); });
+        Schema::create('service_translations', function (Blueprint $table) { $table->increments('id'); $table->unsignedInteger('service_type_id'); $table->unsignedInteger('merchant_id')->nullable(); $table->string('locale',10)->nullable(); $table->string('serviceName')->nullable(); $table->timestamps(); });
         Schema::create('merchant_segment', function (Blueprint $table) { $table->unsignedInteger('merchant_id'); $table->unsignedInteger('segment_id'); $table->string('segment_icon')->nullable(); });
         Schema::create('merchant_service_type', function (Blueprint $table) { $table->unsignedInteger('merchant_id'); $table->unsignedInteger('segment_id')->nullable(); $table->unsignedInteger('service_type_id'); $table->string('service_icon')->nullable(); $table->tinyInteger('is_recommended')->nullable(); $table->tinyInteger('sequence')->nullable(); });
         Schema::create('drivers', function (Blueprint $table) {
@@ -47,6 +49,10 @@ class ProviderOnboardingTest extends TestCase
             $table->timestamp('provider_location_updated_at')->nullable();
             $table->json('provider_availability_json')->nullable();
             $table->text('provider_bio')->nullable();
+            $table->string('provider_headline')->nullable();
+            $table->unsignedTinyInteger('years_experience')->nullable();
+            $table->text('provider_skills')->nullable();
+            $table->text('languages_known')->nullable();
             $table->unsignedInteger('country_area_id')->nullable();
             $table->string('profile_image')->nullable();
             $table->rememberToken();
@@ -70,7 +76,7 @@ class ProviderOnboardingTest extends TestCase
     protected function tearDown(): void { $this->dropTables(); parent::tearDown(); }
     private function dropTables(): void
     {
-        foreach (['driver_driver_vehicle','driver_vehicles','provider_custom_service_requests','provider_service_offerings','provider_onboarding_drafts','driver_service_type','driver_segment','drivers','merchant_service_type','merchant_segment','service_types','segments','segment_groups','merchants','users'] as $table) {
+        foreach (['driver_driver_vehicle','driver_vehicles','provider_custom_service_requests','provider_service_offerings','provider_onboarding_drafts','driver_service_type','driver_segment','drivers','merchant_service_type','merchant_segment','service_types','service_translations','segment_translations','segments','segment_groups','merchants','users'] as $table) {
             if (Schema::getConnection()->getDriverName() === 'pgsql') DB::statement("DROP TABLE IF EXISTS {$table} CASCADE");
             else Schema::dropIfExists($table);
         }
@@ -99,7 +105,7 @@ class ProviderOnboardingTest extends TestCase
         $draft = ProviderOnboardingDraft::where('driver_id', $driver->id)->first();
         $this->assertNotNull($draft);
         $this->assertEquals('Bio', data_get($draft->payload_json, 'basic_profile.provider_bio'));
-        $this->actingAs($driver, 'provider')->get(route('provider.onboarding.index'))->assertOk()->assertSee('Provider onboarding');
+        $this->actingAs($driver, 'provider')->get(route('provider.onboarding.index'))->assertOk()->assertSee('Set up your provider profile');
     }
 
     public function test_category_aware_non_transport_does_not_require_vehicle(): void

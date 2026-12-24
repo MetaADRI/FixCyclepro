@@ -154,14 +154,14 @@
     <script>
     (function(){
         const areas = @json($serviceAreas);
+        const mapBounds = @json($mapBounds);
         const tileUrl = @json($mapTileUrl);
         const tileAttr = @json($mapTileAttribution);
         const $ = (id)=>document.getElementById(id);
         const state = {lat:null,lng:null,radius:10,maxRadius:30,areaId:null,pinMode:false,marker:null,areaCircle:null,providerMarkers:[],timer:null,lastLabel:''};
-        const map = window.L ? window.L.map('provider-map') : null;
+        window.FixMap.whenReady(function(){
+        const map = window.FixMap.create('provider-map', {center:[-15.4167,28.2833],zoom:12,minZoom:11,maxBounds:mapBounds});
         if(!map){ $('disc-status').textContent = 'Map could not load. Please refresh.'; return; }
-        window.L.tileLayer(tileUrl,{maxZoom:19,attribution:tileAttr}).addTo(map);
-        map.setView([-15.4167,28.2833], 12);
 
         function setStatus(msg, err){ const el=$('disc-status'); el.textContent=msg||''; el.className='text-xs '+(err?'text-red-600':'text-slate-500'); }
         function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
@@ -485,6 +485,7 @@
         else if(areas[0]){ $('disc-area').value=String(areas[0].id); state.areaId=areas[0].id; state.radius=Number(areas[0].default_radius_km||10); state.maxRadius=Number(areas[0].max_radius_km||30); loadNeighbourhoods(); setPoint(areas[0].center_lat, areas[0].center_lng, areas[0].name, 12); $('disc-area-msg').textContent='Default area: '+areas[0].name+'. Move the pin for exact location.'; }
         state.timer = setInterval(fetchProviders, 25000);
         document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ clearInterval(state.timer); } else { fetchProviders(); state.timer=setInterval(fetchProviders,25000); } });
+        });
     })();
     </script>
 @endcomponent

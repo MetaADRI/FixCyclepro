@@ -45,6 +45,43 @@
                     </div>
                 </div>
 
+                <div class="mt-6 rounded-2xl border border-brand-200 bg-brand-50/40 p-4 dark:border-brand-800 dark:bg-brand-600/5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Professional CV</h2>
+                        @if(!is_null($profile['years_experience'] ?? null))
+                            <span class="chip !min-h-0 px-3 py-1 text-xs font-semibold">{{ $profile['years_experience'] }} {{ (int)$profile['years_experience'] === 1 ? 'year' : 'years' }} experience</span>
+                        @endif
+                    </div>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Skills</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @forelse($profile['skills'] ?? [] as $skill)
+                                    <span class="chip !min-h-0 px-2 py-1 text-[11px]">{{ $skill }}</span>
+                                @empty
+                                    <p class="text-sm text-slate-500">Not listed yet.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Languages</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @forelse($profile['languages'] as $lang)
+                                    <span class="chip !min-h-0 px-2 py-1 text-[11px]">{{ $lang }}</span>
+                                @empty
+                                    <p class="text-sm text-slate-500">Not listed.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                    @if(!empty($profile['credentials_notes']))
+                        <div class="mt-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Certifications &amp; credentials</p>
+                            <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">{{ $profile['credentials_notes'] }}</p>
+                        </div>
+                    @endif
+                </div>
+
                 <div class="mt-6">
                     <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Services and prices</h2>
                     <div class="mt-3 space-y-2">

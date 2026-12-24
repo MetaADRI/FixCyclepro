@@ -21,15 +21,21 @@ class ProviderDiscoveryController extends Controller
             $serviceAreas = $areas->enabledAreas()->map(fn($a)=>[
                 'id'=>$a->id,'name'=>$a->name,'slug'=>$a->slug,'city'=>$a->city,'center_lat'=>$a->center_lat,'center_lng'=>$a->center_lng,
                 'default_radius_km'=>$a->default_radius_km,'max_radius_km'=>$a->max_radius_km,
+                'min_lat'=>$a->min_lat,'max_lat'=>$a->max_lat,'min_lng'=>$a->min_lng,'max_lng'=>$a->max_lng,
                 'neighbourhoods'=>$a->neighbourhoods->map(fn($n)=>['id'=>$n->id,'name'=>$n->name,'lat'=>$n->lat,'lng'=>$n->lng])->values(),
             ])->values();
         }
         $segments = Schema::hasTable('segments') ? Segment::query()->where(function($q){ $q->where('is_coming_soon',0)->orWhereNull('is_coming_soon'); })->orderBy('slag')->get(['id','name','slag','segment_group_id']) : collect();
         $serviceTypes = Schema::hasTable('service_types') ? ServiceType::query()->orderBy('serviceName')->limit(200)->get(['id','serviceName','segment_id']) : collect();
+        $primary = $serviceAreas->first();
+        $mapBounds = ($primary && $primary['min_lat'] !== null && $primary['max_lat'] !== null && $primary['min_lng'] !== null && $primary['max_lng'] !== null)
+            ? [[(float)$primary['min_lat'], (float)$primary['min_lng']], [(float)$primary['max_lat'], (float)$primary['max_lng']]]
+            : [[-15.65, 28.05], [-15.20, 28.55]];
         return view('web.app.discover', [
             'serviceAreas'=>$serviceAreas,
             'segments'=>$segments,
             'serviceTypes'=>$serviceTypes,
+            'mapBounds'=>$mapBounds,
             'mapTileUrl'=>config('web.map_tile_url'),
             'mapTileAttribution'=>config('web.map_tile_attribution'),
         ]);
