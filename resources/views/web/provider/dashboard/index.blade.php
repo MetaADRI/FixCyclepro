@@ -5,12 +5,54 @@
         <div class="rounded-xl bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
 
-    <div class="flex items-start justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Good to see you, {{ $driver->first_name ?: 'Provider' }}</h1>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Your work at a glance. Stay active to receive nearby requests.</p>
+    <div class="relative overflow-hidden rounded-3xl p-6 shadow-lifted" style="background:linear-gradient(135deg,#15383C 0%,#287D1B 58%,#F77601 100%)">
+        <div class="relative z-10 flex items-start justify-between gap-4">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-widest text-white/75">Provider workspace</p>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-white">Good to see you, {{ $driver->first_name ?: 'Provider' }}</h1>
+                <p class="mt-1 text-sm text-white/85">Your work at a glance. Stay active to receive nearby requests.</p>
+            </div>
+            <a href="{{ route('provider.onboarding.index') }}" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold uppercase text-white ring-1 ring-white/40 backdrop-blur" aria-label="Edit provider profile">{{ strtoupper(substr(($driver->first_name ?: 'P'), 0, 1)) }}</a>
         </div>
-        <a href="{{ route('provider.onboarding.index') }}" class="brand-bg brand-contrast flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold uppercase" aria-label="Edit provider profile">{{ strtoupper(substr(($driver->first_name ?: 'P'), 0, 1)) }}</a>
+    </div>
+
+    <div class="flex items-end justify-between gap-3">
+        <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Today's overview</h2>
+            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Tap a card to jump in.</p>
+        </div>
+        <span class="chip !min-h-0 shrink-0 px-3 py-1 text-xs">{{ $isActiveNow ? 'Active' : 'Offline' }}</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <a href="{{ route('provider.engagements.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#FFF0D9,#FFE0C2)">
+            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
+                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-chat"/></svg>
+            </span>
+            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['new_engagement_requests'] }}</p>
+            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">New requests <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
+        </a>
+        <a href="{{ route('provider.engagements.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#E8F5E9,#D7EFD9)">
+            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
+                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-star"/></svg>
+            </span>
+            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['unread_notifications'] }}</p>
+            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">{{ $dashboard['available_requests'] }} open requests <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
+        </a>
+        <a href="{{ route('provider.jobs.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#E3F2FD,#D4E6FA)">
+            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
+                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-bookings"/></svg>
+            </span>
+            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ count($dashboard['today_jobs']) }}</p>
+            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">Today's jobs ({{ $jobCounts['active'] }} active) <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
+        </a>
+        <a href="{{ route('provider.reliability.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#F3E8FF,#E9D8FF)">
+            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
+                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-shield"/></svg>
+            </span>
+            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['reliability_percent'] !== null ? $dashboard['reliability_percent'] . '%' : '—' }}</p>
+            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">Reliability <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
+        </a>
     </div>
 
     <div class="card space-y-3 p-4 sm:p-5">
@@ -81,45 +123,6 @@
             <div id="provider-dashboard-map-status" class="fix-map-status hidden"></div>
         </div>
         <p id="provider-location-summary" class="mt-2 text-xs text-slate-500">Location source: {{ $shareLiveLocation ? 'live GPS' : 'saved service location' }} ({{ number_format($mapLat, 5) }}, {{ number_format($mapLng, 5) }}).</p>
-    </div>
-
-    <div class="mt-8 flex items-end justify-between gap-3">
-        <div>
-            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Today's overview</h2>
-            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Tap a card to jump in.</p>
-        </div>
-        <span class="chip !min-h-0 shrink-0 px-3 py-1 text-xs">{{ $isActiveNow ? 'Active' : 'Offline' }}</span>
-    </div>
-
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <a href="{{ route('provider.engagements.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#FFF0D9,#FFE0C2)">
-            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
-                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-chat"/></svg>
-            </span>
-            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['new_engagement_requests'] }}</p>
-            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">New requests <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
-        </a>
-        <a href="{{ route('provider.engagements.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#E8F5E9,#D7EFD9)">
-            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
-                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-star"/></svg>
-            </span>
-            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['unread_notifications'] }}</p>
-            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">{{ $dashboard['available_requests'] }} open requests <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
-        </a>
-        <a href="{{ route('provider.jobs.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#E3F2FD,#D4E6FA)">
-            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
-                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-bookings"/></svg>
-            </span>
-            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ count($dashboard['today_jobs']) }}</p>
-            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">Today's jobs ({{ $jobCounts['active'] }} active) <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
-        </a>
-        <a href="{{ route('provider.reliability.index') }}" class="group relative flex min-h-32 flex-col overflow-hidden rounded-3xl border border-slate-200 p-4 text-left transition duration-200 hover:-translate-y-1 hover:shadow-lifted active:scale-[0.98] dark:border-slate-700" style="background:linear-gradient(135deg,#F3E8FF,#E9D8FF)">
-            <span class="brand-soft flex h-10 w-10 items-center justify-center rounded-xl">
-                <svg class="h-5 w-5 brand-text" aria-hidden="true"><use href="#i-shield"/></svg>
-            </span>
-            <p class="mt-3 text-2xl font-extrabold text-slate-900">{{ $dashboard['reliability_percent'] !== null ? $dashboard['reliability_percent'] . '%' : '—' }}</p>
-            <p class="mt-auto flex items-center gap-1 pt-1 text-xs font-bold text-slate-700">Reliability <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"><use href="#i-chevron-right"/></svg></p>
-        </a>
     </div>
 
     <div class="grid gap-4 lg:grid-cols-3">

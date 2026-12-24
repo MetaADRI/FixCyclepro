@@ -33,12 +33,13 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400">Provider workspace</p>
             </div>
         </a>
-        <div class="card w-full p-6 sm:p-8">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-brand-600">Provider account</p>
+        <div class="card w-full overflow-hidden p-0 sm:p-0">
+            <div class="px-6 py-7 text-white sm:px-8" style="background:linear-gradient(135deg,#15383C 0%,#287D1B 60%,#F77601 100%)">
+                <p class="text-xs font-bold uppercase tracking-widest text-white/75">Provider account</p>
                 <h1 class="mt-1 text-2xl font-extrabold">Sign in</h1>
+                <p class="mt-2 text-sm text-white/85">Manage your services, requests, and jobs in one place.</p>
             </div>
-            <p class="mt-2 text-sm text-slate-500">Manage your services, requests, and jobs in one place.</p>
+            <div class="p-6 sm:p-8">
             @if ($errors->any())
                 <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
             @endif
@@ -62,7 +63,7 @@
                     </span>
                 </div>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" value="1"> Remember me</label>
-                <button type="submit" class="btn-primary w-full">Sign in</button>
+                <button type="submit" class="btn-primary w-full !rounded-2xl !py-3.5 !text-base" style="background:linear-gradient(135deg,#287D1B,#1E6A14);">Sign in</button>
             </form>
             <div class="mt-4 space-y-2 text-center text-sm">
                 <div>
@@ -75,6 +76,7 @@
                     Looking to book a service instead?
                     <a href="{{ route('web.login') }}" class="font-semibold text-brand-600">Customer sign in</a>
                 </div>
+            </div>
             </div>
         </div>
     </main>
