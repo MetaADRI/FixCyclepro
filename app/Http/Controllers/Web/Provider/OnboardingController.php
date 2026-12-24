@@ -26,7 +26,11 @@ class OnboardingController extends Controller
         $serviceTypes = $service->availableServiceTypes($driver, $selectedSegmentIds);
         $completeness = $service->calculateCompleteness($driver, $payload, $steps);
         $missing = $service->missingRequirements($driver, $payload, $steps);
-        return view('web.provider.onboarding.index', compact('driver','draft','payload','steps','step','segments','serviceTypes','completeness','missing'));
+        $area = app(\App\Services\Provider\ServiceAreaService::class)->enabledAreas()->first();
+        $mapBounds = ($area && $area->min_lat !== null && $area->max_lat !== null && $area->min_lng !== null && $area->max_lng !== null)
+            ? [[(float)$area->min_lat, (float)$area->min_lng], [(float)$area->max_lat, (float)$area->max_lng]]
+            : [[-15.65, 28.05], [-15.20, 28.55]];
+        return view('web.provider.onboarding.index', compact('driver','draft','payload','steps','step','segments','serviceTypes','completeness','missing','mapBounds'));
     }
 
     public function save(Request $request, ProviderOnboardingService $service)
@@ -41,6 +45,16 @@ class OnboardingController extends Controller
         }
 
         $data = $this->validateStep($request, $step);
+        if ($step === 'location') {
+            $areas = app(\App\Services\Provider\ServiceAreaService::class);
+            $lat = isset($data['provider_service_lat']) ? (float) $data['provider_service_lat'] : null;
+            $lng = isset($data['provider_service_lng']) ? (float) $data['provider_service_lng'] : null;
+            if (!$areas->canParticipateAt($lat, $lng)) {
+                return redirect()->route('provider.onboarding.index', ['step' => 'location'])
+                    ->withErrors(['location' => $areas->notInAreaMessage()])
+                    ->withInput();
+            }
+        }
         $data = $this->handleUploads($request, $driver, $step, $data);
 
         // Merge with existing step payload so partial saves are preserved.
@@ -76,7 +90,15 @@ class OnboardingController extends Controller
                 'email' => ['nullable','email','max:191'],
                 'phoneNumber' => ['nullable','string','max:30'],
                 'provider_bio' => ['nullable','string','max:2000'],
+                'provider_headline' => ['nullable','string','max:191'],
+                'years_experience' => ['nullable','integer','min:0','max:60'],
+                'provider_skills' => ['nullable','string','max:1000'],
+                'languages_known' => ['nullable','string','max:500'],
                 'profile_image' => ['nullable','image','max:5120'],
+                'provider_type' => ['nullable','string','in:individual,business'],
+                'provider_business_name' => ['nullable','string','max:191'],
+                'provider_credentials_notes' => ['nullable','string','max:1000'],
+                'provider_credentials_file' => ['nullable','file','max:10240'],
             ]);
         }
         if ($step === 'services') {
@@ -85,11 +107,31 @@ class OnboardingController extends Controller
                 'segment_ids.*' => ['integer'],
                 'service_type_ids' => ['nullable','array'],
                 'service_type_ids.*' => ['integer'],
+                'service_rates' => ['nullable','array'],
+                'service_rates.*.pricing_unit' => ['nullable','string','max:20'],
+                'service_rates.*.price_from' => ['nullable','numeric','min:0'],
+                'service_rates.*.price_to' => ['nullable','numeric','min:0'],
+                'service_rates.*.description' => ['nullable','string','max:500'],
                 'custom_service_name' => ['nullable','string','max:191'],
                 'custom_service_description' => ['nullable','string','max:2000'],
+                'custom_pricing_unit' => ['nullable','string','max:20'],
+                'custom_price_from' => ['nullable','numeric','min:0'],
+                'custom_price_to' => ['nullable','numeric','min:0'],
             ]);
             $data['segment_ids'] = array_values(array_unique(array_map('intval', $data['segment_ids'])));
             $data['service_type_ids'] = array_values(array_unique(array_map('intval', $data['service_type_ids'] ?? [])));
+            $rates = [];
+            foreach ((array) ($data['service_rates'] ?? []) as $id => $rate) {
+                $id = (int) $id;
+                if ($id <= 0) continue;
+                $rates[$id] = [
+                    'pricing_unit' => $rate['pricing_unit'] ?? 'per_job',
+                    'price_from' => $rate['price_from'] ?? null,
+                    'price_to' => $rate['price_to'] ?? null,
+                    'description' => $rate['description'] ?? null,
+                ];
+            }
+            $data['service_rates'] = $rates;
             return $data;
         }
         if ($step === 'location') {
@@ -136,6 +178,10 @@ class OnboardingController extends Controller
                 $driver->save();
             }
             unset($data['profile_image_file']);
+        }
+        if ($step === 'basic_profile' && $request->hasFile('provider_credentials_file')) {
+            $path = $request->file('provider_credentials_file')->store('provider_credentials/' . $driver->merchant_id, 'public');
+            $data['provider_credentials_file'] = $path;
         }
         if ($step === 'vehicle_docs' && $request->hasFile('vehicle_document')) {
             $doc = $this->uploadImage('vehicle_document', 'vehicle_document', $driver->merchant_id);

@@ -28,6 +28,8 @@ class Kernel extends ConsoleKernel
         // permanently remove user accounts past their 30 day self-deletion grace period
         $schedule->command('accounts:purge-deleted')->dailyAt('03:00');
         $schedule->command('provider:auto-confirm')->everyTenMinutes()->withoutOverlapping();
+        $schedule->command('provider:expire-presence')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('provider:apply-no-show-penalties')->everyTenMinutes()->withoutOverlapping();
     }
 
     /**

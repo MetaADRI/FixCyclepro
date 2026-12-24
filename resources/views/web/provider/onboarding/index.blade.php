@@ -47,46 +47,103 @@
                     <div><label class="mb-1 block text-sm font-medium">Last name</label><input name="last_name" class="input w-full" value="{{ old('last_name', data_get($payload,'basic_profile.last_name')) }}"></div>
                     <div><label class="mb-1 block text-sm font-medium">Email</label><input name="email" type="email" class="input w-full" value="{{ old('email', data_get($payload,'basic_profile.email')) }}"></div>
                     <div><label class="mb-1 block text-sm font-medium">Phone</label><input name="phoneNumber" class="input w-full" value="{{ old('phoneNumber', data_get($payload,'basic_profile.phoneNumber')) }}"></div>
+                    <div><label class="mb-1 block text-sm font-medium">Provider type</label><select name="provider_type" class="input w-full"><option value="individual" @selected(old('provider_type', data_get($payload,'basic_profile.provider_type','individual'))==='individual')>Individual</option><option value="business" @selected(old('provider_type', data_get($payload,'basic_profile.provider_type'))==='business')>Business</option></select></div>
+                    <div><label class="mb-1 block text-sm font-medium">Business name (optional)</label><input name="provider_business_name" class="input w-full" value="{{ old('provider_business_name', data_get($payload,'basic_profile.provider_business_name')) }}"></div>
                 </div>
                 <div><label class="mb-1 block text-sm font-medium">Bio</label><textarea name="provider_bio" rows="4" class="input w-full">{{ old('provider_bio', data_get($payload,'basic_profile.provider_bio')) }}</textarea></div>
-                <div><label class="mb-1 block text-sm font-medium">Profile image</label><input type="file" name="profile_image" accept="image/*" class="block w-full text-sm"></div>
-            @elseif($step === 'services')
-                <div>
-                    <label class="mb-2 block text-sm font-medium">What services do you offer?</label>
-                    <p class="mb-2 text-xs text-slate-500">Pick all that apply. This is for every kind of provider, not drivers only.</p>
-                    <div class="grid gap-2 sm:grid-cols-2">
-                        @foreach($segments as $segment)
-                            @php $checked = in_array($segment->id, old('segment_ids', (array) data_get($payload,'services.segment_ids',[]))); @endphp
-                            <label class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                                <input type="checkbox" name="segment_ids[]" value="{{ $segment->id }}" {{ $checked ? 'checked' : '' }}>
-                                <span><span class="font-medium">{{ $segment->Name($driver->merchant_id) }}</span><span class="block text-xs text-slate-500">{{ optional($segment->SegmentGroup)->group_name }}</span></span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-                <div>
-                    <label class="mb-2 block text-sm font-medium">Specific service types (optional)</label>
-                    <div class="grid gap-2 sm:grid-cols-2 max-h-72 overflow-auto border rounded-xl p-3 dark:border-slate-700">
-                        @forelse($serviceTypes as $st)
-                            @php $checked = in_array($st->id, old('service_type_ids', (array) data_get($payload,'services.service_type_ids',[]))); @endphp
-                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="service_type_ids[]" value="{{ $st->id }}" {{ $checked ? 'checked' : '' }}> <span>{{ $st->serviceName($driver->merchant_id) }}</span></label>
-                        @empty
-                            <div class="text-sm text-slate-500">Select segments first to load service types.</div>
-                        @endforelse
+                <div class="rounded-2xl border border-brand-200 bg-brand-50/40 p-4 dark:border-brand-800 dark:bg-brand-600/5">
+                    <p class="text-sm font-bold">Professional CV details</p>
+                    <p class="mt-0.5 text-xs text-slate-500">Customers see these on your public profile to judge your experience and skills.</p>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div class="sm:col-span-2"><label class="mb-1 block text-sm font-medium">Headline</label><input name="provider_headline" class="input w-full" value="{{ old('provider_headline', data_get($payload,'basic_profile.provider_headline')) }}" placeholder="e.g. Licensed plumber · 8 years experience"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Years of experience</label><input name="years_experience" type="number" min="0" max="60" class="input w-full" value="{{ old('years_experience', data_get($payload,'basic_profile.years_experience')) }}" placeholder="e.g. 8"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Languages (comma separated)</label><input name="languages_known" class="input w-full" value="{{ old('languages_known', data_get($payload,'basic_profile.languages_known')) }}" placeholder="English, Bemba, Nyanja"></div>
+                        <div class="sm:col-span-2"><label class="mb-1 block text-sm font-medium">Skills (comma separated)</label><input name="provider_skills" class="input w-full" value="{{ old('provider_skills', data_get($payload,'basic_profile.provider_skills')) }}" placeholder="Pipe fitting, Leak repair, Bathroom installations, Geyser servicing"></div>
                     </div>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <div><label class="mb-1 block text-sm font-medium">Custom service request (optional)</label><input name="custom_service_name" class="input w-full" value="{{ old('custom_service_name', data_get($payload,'services.custom_service_name')) }}" placeholder="e.g. Solar panel cleaning"></div>
-                    <div><label class="mb-1 block text-sm font-medium">Custom service description</label><input name="custom_service_description" class="input w-full" value="{{ old('custom_service_description', data_get($payload,'services.custom_service_description')) }}"></div>
+                    <div><label class="mb-1 block text-sm font-medium">Profile image</label><input type="file" name="profile_image" accept="image/*" class="block w-full text-sm"></div>
+                    <div><label class="mb-1 block text-sm font-medium">Credentials/certificates (optional)</label><input type="file" name="provider_credentials_file" class="block w-full text-sm"><p class="mt-1 text-xs text-slate-500">Optional. Can earn a Verified badge after review.</p></div>
+                </div>
+                <div><label class="mb-1 block text-sm font-medium">Credentials notes (optional)</label><input name="provider_credentials_notes" class="input w-full" value="{{ old('provider_credentials_notes', data_get($payload,'basic_profile.provider_credentials_notes')) }}" placeholder="License/certificate details (optional)"></div>
+            @elseif($step === 'services')
+                <div x-data="{q:''}">
+                    <label class="mb-2 block text-sm font-medium">What services do you offer?</label>
+                    <p class="mb-2 text-xs text-slate-500">Pick all that apply. Free to join. You can add a custom service if it is not listed.</p>
+                    <input x-model="q" type="search" class="input w-full mb-3" placeholder="Search categories/services...">
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        @foreach($segments as $segment)
+                            @php $name = $segment->Name($driver->merchant_id); $checked = in_array($segment->id, old('segment_ids', (array) data_get($payload,'services.segment_ids',[]))); @endphp
+                            <label class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700" x-show="q==='' || '{{ strtolower($name) }}'.includes(q.toLowerCase())">
+                                <input type="checkbox" name="segment_ids[]" value="{{ $segment->id }}" {{ $checked ? 'checked' : '' }}>
+                                <span><span class="font-medium">{{ $name }}</span><span class="block text-xs text-slate-500">{{ optional($segment->SegmentGroup)->group_name }}</span></span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Save after selecting categories to load specific services and set rates.</p>
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm font-medium">Specific services and your rates (ZMW)</label>
+                    <div class="space-y-2 max-h-[28rem] overflow-auto border rounded-xl p-3 dark:border-slate-700">
+                        @forelse($serviceTypes as $st)
+                            @php
+                                $checked = in_array($st->id, old('service_type_ids', (array) data_get($payload,'services.service_type_ids',[])));
+                                $rate = (array) data_get($payload, 'services.service_rates.'.$st->id, []);
+                                $unit = old('service_rates.'.$st->id.'.pricing_unit', $rate['pricing_unit'] ?? 'per_job');
+                                $from = old('service_rates.'.$st->id.'.price_from', $rate['price_from'] ?? '');
+                                $to = old('service_rates.'.$st->id.'.price_to', $rate['price_to'] ?? '');
+                            @endphp
+                            <div class="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                                <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="service_type_ids[]" value="{{ $st->id }}" {{ $checked ? 'checked' : '' }}> <span>{{ $st->serviceName($driver->merchant_id) }}</span></label>
+                                <div class="mt-2 grid gap-2 sm:grid-cols-3">
+                                    <select name="service_rates[{{ $st->id }}][pricing_unit]" class="input w-full text-sm">
+                                        @foreach(['per_job'=>'Per job','per_hour'=>'Per hour','per_day'=>'Per day','per_km'=>'Per km'] as $k=>$v)
+                                            <option value="{{ $k }}" @selected($unit===$k)>{{ $v }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input name="service_rates[{{ $st->id }}][price_from]" value="{{ $from }}" class="input w-full text-sm" placeholder="From (ZMW)" type="number" min="0" step="0.01">
+                                    <input name="service_rates[{{ $st->id }}][price_to]" value="{{ $to }}" class="input w-full text-sm" placeholder="To (ZMW, optional)" type="number" min="0" step="0.01">
+                                </div>
+                            </div>
+                        @empty
+                            <div class="text-sm text-slate-500">Select categories above and click Save to load services.</div>
+                        @endforelse
+                    </div>
+                </div>
+                <div class="rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-600">
+                    <div class="font-medium">Custom service (if not listed)</div>
+                    <p class="text-xs text-slate-500 mt-1">It goes live under "Other" immediately and is flagged for admin review/merge. You are not blocked.</p>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        <div><label class="mb-1 block text-sm font-medium">Custom service name</label><input name="custom_service_name" class="input w-full" value="{{ old('custom_service_name', data_get($payload,'services.custom_service_name')) }}" placeholder="e.g. Solar panel cleaning"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Description</label><input name="custom_service_description" class="input w-full" value="{{ old('custom_service_description', data_get($payload,'services.custom_service_description')) }}"></div>
+                        <div><label class="mb-1 block text-sm font-medium">Rate unit</label><select name="custom_pricing_unit" class="input w-full">@foreach(['per_job'=>'Per job','per_hour'=>'Per hour','per_day'=>'Per day','per_km'=>'Per km'] as $k=>$v)<option value="{{ $k }}" @selected(old('custom_pricing_unit', data_get($payload,'services.custom_pricing_unit','per_job'))===$k)>{{ $v }}</option>@endforeach</select></div>
+                        <div class="grid grid-cols-2 gap-2"><div><label class="mb-1 block text-sm font-medium">From (ZMW)</label><input name="custom_price_from" type="number" min="0" step="0.01" class="input w-full" value="{{ old('custom_price_from', data_get($payload,'services.custom_price_from')) }}"></div><div><label class="mb-1 block text-sm font-medium">To (ZMW)</label><input name="custom_price_to" type="number" min="0" step="0.01" class="input w-full" value="{{ old('custom_price_to', data_get($payload,'services.custom_price_to')) }}"></div></div>
+                    </div>
                 </div>
             @elseif($step === 'location')
+                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <p class="text-sm font-bold">Pinpoint your service location</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Turn on device location so we zoom straight to your exact GPS position, or click the map / enter coordinates manually.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="provider-use-gps" class="btn-primary !min-h-0 px-4 py-2 text-sm">Use my GPS location</button>
+                            <button type="button" id="provider-manual-pin" class="btn-ghost !min-h-0 px-4 py-2 text-sm">Set manually</button>
+                        </div>
+                    </div>
+                    <p id="provider-geo-status" class="mt-3 text-xs text-slate-600 dark:text-slate-300">Location is off. Enable location on your device, or set your location manually using the map or the fields below.</p>
+                </div>
                 <div class="grid gap-4 md:grid-cols-3">
                     <div><label class="mb-1 block text-sm font-medium">Latitude</label><input id="provider-lat" name="provider_service_lat" class="input w-full" value="{{ old('provider_service_lat', data_get($payload,'location.provider_service_lat')) }}" required></div>
                     <div><label class="mb-1 block text-sm font-medium">Longitude</label><input id="provider-lng" name="provider_service_lng" class="input w-full" value="{{ old('provider_service_lng', data_get($payload,'location.provider_service_lng')) }}" required></div>
                     <div><label class="mb-1 block text-sm font-medium">Service radius (km)</label><input id="provider-radius" name="provider_service_radius_km" type="number" min="1" max="100" step="0.1" class="input w-full" value="{{ old('provider_service_radius_km', data_get($payload,'location.provider_service_radius_km',20)) }}" required></div>
                 </div>
-                <div id="provider-map" class="h-80 w-full rounded-xl border border-slate-200 dark:border-slate-700"></div>
-                <p class="text-xs text-slate-500">Click map to set your service location. Radius is stored for matching and display.</p>
+                <div class="relative">
+                    <div id="provider-map" class="h-80 w-full rounded-xl border border-slate-200 dark:border-slate-700"></div>
+                    <div id="provider-map-status" class="fix-map-status hidden"></div>
+                </div>
+                <p class="text-xs text-slate-500">Click the map to move your pin. Only locations within the Lusaka service area are accepted. Your exact GPS position is private until a customer engages you.</p>
             @elseif($step === 'availability')
                 <div class="space-y-3">
                     @foreach(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'] as $day)
@@ -141,28 +198,54 @@
 </div>
 
 @if($step === 'location')
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (function(){
-  var latInput = document.getElementById('provider-lat');
-  var lngInput = document.getElementById('provider-lng');
-  var radiusInput = document.getElementById('provider-radius');
-  var lat = parseFloat(latInput.value || '-15.3875');
-  var lng = parseFloat(lngInput.value || '28.3228');
-  var map = L.map('provider-map').setView([lat, lng], 12);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
-  var marker = L.marker([lat, lng], {draggable:true}).addTo(map);
-  var circle = L.circle([lat, lng], {radius: (parseFloat(radiusInput.value || '20') * 1000)}).addTo(map);
-  function sync(latlng){
-    latInput.value = latlng.lat.toFixed(7);
-    lngInput.value = latlng.lng.toFixed(7);
-    marker.setLatLng(latlng);
-    circle.setLatLng(latlng);
+  const bounds = @json($mapBounds);
+  const latInput = document.getElementById('provider-lat');
+  const lngInput = document.getElementById('provider-lng');
+  const radiusInput = document.getElementById('provider-radius');
+  const status = document.getElementById('provider-geo-status');
+  const mapStatus = document.getElementById('provider-map-status');
+  const gpsBtn = document.getElementById('provider-use-gps');
+  const manualBtn = document.getElementById('provider-manual-pin');
+  let map = null, marker = null, circle = null;
+
+  function setStatus(msg, err){ status.textContent = msg; status.className = 'mt-3 text-xs ' + (err ? 'text-red-600 font-medium' : 'text-slate-600 dark:text-slate-300'); }
+  function sync(latlng, zoom){
+    latInput.value = Number(latlng.lat).toFixed(7);
+    lngInput.value = Number(latlng.lng).toFixed(7);
+    if(marker) marker.setLatLng(latlng);
+    if(circle) circle.setLatLng(latlng);
+    if(map && zoom) map.setView(latlng, zoom);
   }
-  marker.on('dragend', function(e){ sync(e.target.getLatLng()); });
-  map.on('click', function(e){ sync(e.latlng); });
-  radiusInput.addEventListener('change', function(){ circle.setRadius((parseFloat(radiusInput.value || '20') || 20) * 1000); });
+  window.FixMap.whenReady(function(){
+    map = window.FixMap.create('provider-map', {center:[-15.4167,28.2833],zoom:12,minZoom:11,maxBounds:bounds});
+    if(!map){ setStatus('Map library failed to load. Please refresh the page.', true); return; }
+    const lat = parseFloat(latInput.value || '-15.4167');
+    const lng = parseFloat(lngInput.value || '28.2833');
+    marker = window.L.marker([lat,lng], {draggable:true}).addTo(map);
+    circle = window.L.circle([lat,lng], {radius:(parseFloat(radiusInput.value||'10')||10)*1000}).addTo(map);
+    map.on('click', function(e){ sync(e.latlng); setStatus('Location pin set manually at '+latInput.value+', '+lngInput.value+'.'); });
+    marker.on('dragend', function(e){ sync(e.target.getLatLng()); setStatus('Location pin moved to '+latInput.value+', '+lngInput.value+'.'); });
+    radiusInput.addEventListener('change', function(){ circle.setRadius((parseFloat(radiusInput.value||'10')||10)*1000); });
+    if(latInput.value && lngInput.value){ map.setView([lat,lng], 13); }
+  }, function(){ setStatus('Map library failed to load. Please refresh the page.', true); });
+
+  function requestGps(){
+    if(!navigator.geolocation){ setStatus('Device location is not supported by this browser. Set your location manually by clicking the map or entering coordinates.', true); return; }
+    setStatus('Requesting your device location... allow location access when prompted.');
+    navigator.geolocation.getCurrentPosition(function(pos){
+      const latlng = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+      sync(latlng, 16);
+      setStatus('GPS location on. Map zoomed to your exact position ('+latInput.value+', '+lngInput.value+').');
+      if(mapStatus){ mapStatus.textContent = 'GPS pinpoint'; mapStatus.classList.remove('hidden'); }
+    }, function(err){
+      const reason = err && err.code === 1 ? 'Location permission was denied.' : 'Could not read your GPS location.';
+      setStatus(reason+' Turn on location in your browser settings, or set your location manually by clicking the map or entering coordinates below.', true);
+    }, {enableHighAccuracy:true, timeout:12000, maximumAge:0});
+  }
+  gpsBtn.addEventListener('click', requestGps);
+  manualBtn.addEventListener('click', function(){ setStatus('Click anywhere on the map to place your pin, or type latitude and longitude below.'); if(map) map.setView([-15.4167,28.2833], 12); });
 })();
 </script>
 @endif

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Provider;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\Merchant;
+use App\Services\Auth\AccountRoleGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -43,9 +44,13 @@ class AuthController extends Controller
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:191'],
             'last_name' => ['nullable', 'string', 'max:191'],
+            'provider_type' => ['nullable', 'string', 'in:individual,business'],
+            'provider_business_name' => ['nullable', 'string', 'max:191'],
             'email' => ['required', 'email', 'max:191'],
             'phone' => ['required', 'string', 'max:30'],
             'password' => ['required', 'string', 'min:8', 'max:191', 'confirmed'],
+            'provider_credentials_file' => ['nullable', 'file', 'max:10240'],
+            'provider_credentials_notes' => ['nullable', 'string', 'max:1000'],
             'terms' => ['accepted'],
         ]);
 
@@ -58,14 +63,25 @@ class AuthController extends Controller
 
         $email = Str::lower(trim($data['email']));
         $phone = $this->normalizePhone($data['phone']);
+        $phoneVariants = AccountRoleGuard::phoneVariants($data['phone']);
+
+        $roleErrors = [];
+        if (AccountRoleGuard::hasOtherRoleAccount($email, 'customer', [$merchant->id])) {
+            $roleErrors['email'] = 'This email address is registered as a customer account. Please use customer sign in instead.';
+        }
+        if (AccountRoleGuard::hasOtherRoleAccount($data['phone'], 'customer', [$merchant->id])) {
+            $roleErrors['phone'] = 'This phone number is registered as a customer account. Please use customer sign in instead.';
+        }
+        if ($roleErrors) {
+            throw ValidationException::withMessages($roleErrors);
+        }
 
         $duplicate = Driver::query()
             ->where('merchant_id', $merchant->id)
             ->whereNull('driver_delete')
-            ->where(function ($query) use ($email, $phone, $data) {
+            ->where(function ($query) use ($email, $phoneVariants) {
                 $query->whereRaw('lower(email) = ?', [$email])
-                    ->orWhere('phoneNumber', $phone)
-                    ->orWhere('phoneNumber', trim($data['phone']));
+                    ->orWhereIn('phoneNumber', $phoneVariants);
             })
             ->exists();
 
@@ -108,6 +124,24 @@ class AuthController extends Controller
         if (Schema::hasColumn('drivers', 'country_area_id') && $merchant->country_area_id) {
             $driver->country_area_id = $merchant->country_area_id;
         }
+        if (Schema::hasColumn('drivers', 'provider_type')) {
+            $driver->provider_type = $data['provider_type'] ?? 'individual';
+        }
+        if (Schema::hasColumn('drivers', 'provider_business_name')) {
+            $driver->provider_business_name = $data['provider_business_name'] ?? null;
+        }
+        if (Schema::hasColumn('drivers', 'provider_credentials_notes')) {
+            $driver->provider_credentials_notes = $data['provider_credentials_notes'] ?? null;
+        }
+        if ($request->hasFile('provider_credentials_file') && Schema::hasColumn('drivers', 'provider_credentials_file')) {
+            $path = $request->file('provider_credentials_file')->store('provider_credentials/' . $merchant->id, 'public');
+            $driver->provider_credentials_file = $path;
+            if (Schema::hasColumn('drivers', 'provider_credentials_status')) {
+                $driver->provider_credentials_status = 'pending_review';
+            }
+        } elseif (Schema::hasColumn('drivers', 'provider_credentials_status')) {
+            $driver->provider_credentials_status = 'none';
+        }
         $driver->save();
 
         Auth::guard('provider')->login($driver, false);
@@ -130,15 +164,30 @@ class AuthController extends Controller
         $this->ensureLoginNotRateLimited($accountKey, $ipKey);
 
         $driver = $this->findDriver($data['login']);
-        if (!$driver || !Hash::check($data['password'], (string) $driver->password)) {
+
+        if (!$driver) {
+            RateLimiter::hit($accountKey, self::LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($ipKey, self::LOGIN_DECAY_SECONDS);
+            if (AccountRoleGuard::hasOtherRoleAccount($data['login'], 'customer')) {
+                throw ValidationException::withMessages([
+                    'login' => 'This account is registered as a customer account. Please use customer sign in instead.',
+                ]);
+            }
+            $this->throwGenericLoginError();
+        }
+
+        if (!$this->driverAllowed($driver) || !Hash::check($data['password'], (string) $driver->password)) {
             RateLimiter::hit($accountKey, self::LOGIN_DECAY_SECONDS);
             RateLimiter::hit($ipKey, self::LOGIN_DECAY_SECONDS);
             $this->throwGenericLoginError();
         }
 
-        if (!$this->driverAllowed($driver)) {
+        if (AccountRoleGuard::hasOtherRoleAccount((string) $driver->email, 'customer')
+            || ($driver->phoneNumber && AccountRoleGuard::hasOtherRoleAccount((string) $driver->phoneNumber, 'customer'))) {
             RateLimiter::hit($accountKey, self::LOGIN_DECAY_SECONDS);
-            $this->throwGenericLoginError();
+            throw ValidationException::withMessages([
+                'login' => 'This account is registered as a customer account. Please use customer sign in instead.',
+            ]);
         }
 
         RateLimiter::clear($accountKey);
@@ -167,6 +216,12 @@ class AuthController extends Controller
         $accountKey = $this->accountThrottleKey($phone);
         $ipKey = $this->ipThrottleKey($request, $phone);
         $this->ensureLoginNotRateLimited($accountKey, $ipKey);
+
+        if (AccountRoleGuard::hasOtherRoleAccount($phone, 'customer')) {
+            RateLimiter::hit($accountKey, self::LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($ipKey, self::LOGIN_DECAY_SECONDS);
+            throw ValidationException::withMessages(['phone' => 'This phone number is registered as a customer account. Please use customer sign in instead.']);
+        }
 
         $driver = $this->findDriver($phone);
         if (!$driver || !$this->driverAllowed($driver)) {
@@ -210,6 +265,11 @@ class AuthController extends Controller
         $accountKey = $this->accountThrottleKey($phone);
         $ipKey = $this->ipThrottleKey($request, $phone);
         $this->ensureLoginNotRateLimited($accountKey, $ipKey);
+
+        if (AccountRoleGuard::hasOtherRoleAccount($phone, 'customer')) {
+            RateLimiter::hit($accountKey, self::LOGIN_DECAY_SECONDS);
+            $this->throwGenericOtpError();
+        }
 
         $driver = $this->findDriver($phone);
         if (!$driver || !$this->driverAllowed($driver)) {
@@ -304,12 +364,9 @@ class AuthController extends Controller
                 ->first();
         }
 
-        $normalized = $this->normalizePhone($login);
         return Driver::query()
             ->whereNull('driver_delete')
-            ->where(function ($query) use ($login, $normalized) {
-                $query->where('phoneNumber', $login)->orWhere('phoneNumber', $normalized);
-            })
+            ->whereIn('phoneNumber', AccountRoleGuard::phoneVariants($login))
             ->first();
     }
 
@@ -332,8 +389,7 @@ class AuthController extends Controller
 
     private function normalizePhone(string $phone): string
     {
-        $phone = trim($phone);
-        return $phone !== '' && strpos($phone, '+') !== 0 ? '+' . $phone : $phone;
+        return AccountRoleGuard::normalizePhone($phone);
     }
 
     private function accountThrottleKey(string $login): string

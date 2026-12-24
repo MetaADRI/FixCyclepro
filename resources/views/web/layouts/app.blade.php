@@ -4,18 +4,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ $title ?? 'Fixcycle' }} · {{ config('app.name', 'Fixcycle') }}</title>
-    <meta name="theme-color" content="#287D1B">
+    <meta name="theme-color" content="#000000">
     <meta name="description" content="Book taxis, deliveries, handyman services and more with {{ config('app.name', 'Fixcycle') }}.">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest?v=4">
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-icon-192.png') }}">
-    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-icon-512.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-splash-192.png?v=4') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-splash-512.png?v=4') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-splash-apple-touch.png?v=4') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
+    @include('web.partials.leaflet')
     @if (file_exists(public_path('build/manifest.json')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
@@ -100,6 +101,10 @@
                                         <p class="truncate text-sm font-bold text-slate-900 dark:text-white" x-text="((user?.first_name || '') + ' ' + (user?.last_name || '')).trim() || 'Account'"></p>
                                         <p class="truncate text-xs text-slate-500" x-text="user?.email || ''"></p>
                                     </div>
+                                    <a href="/app/engagements" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                                        <svg class="h-4 w-4 text-slate-400" aria-hidden="true"><use href="#i-star"/></svg>
+                                        Engagements
+                                    </a>
                                     <a href="/app/profile" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                                         <svg class="h-4 w-4 text-slate-400" aria-hidden="true"><use href="#i-profile"/></svg>
                                         Profile
@@ -124,7 +129,7 @@
             {{-- Mobile bottom nav --}}
             <nav class="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:hidden"
                  x-data="appShell" aria-label="Mobile">
-                <div class="grid grid-cols-5">
+                <div class="grid grid-cols-6">
                     <template x-for="item in nav" :key="item.path">
                         <a :href="item.path"
                            class="flex min-h-touch flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium"

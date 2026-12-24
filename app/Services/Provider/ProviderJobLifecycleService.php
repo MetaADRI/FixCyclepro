@@ -6,6 +6,7 @@ use App\Enums\ProviderJobStatus;
 use App\Models\Booking;
 use App\Models\Driver;
 use App\Models\User;
+use App\Services\Web\WebEngagementNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +16,13 @@ use Illuminate\Validation\ValidationException;
 
 class ProviderJobLifecycleService
 {
-    public function __construct(private ProviderJobStateService $states)
-    {
+    public function __construct(
+        private ProviderJobStateService $states,
+        private WebEngagementNotificationService $notifications,
+        private ServiceAreaService $areas,
+        private ProviderRatingService $ratings,
+        private ProviderReliabilityService $reliability
+    ) {
     }
 
     public function listForProvider(Driver $provider, string $tab = 'active', int $limit = 50)
@@ -42,12 +48,32 @@ class ProviderJobLifecycleService
         ];
     }
 
+    public function listForDate(Driver $provider, Carbon $date, int $limit = 50)
+    {
+        $query = $this->baseQuery($provider);
+        $day = $date->toDateString();
+
+        if (Schema::hasColumn('bookings', 'later_booking_date')) {
+            $query->where(function ($q) use ($day) {
+                $q->whereDate('bookings.later_booking_date', $day)
+                    ->orWhere(function ($q2) use ($day) {
+                        $q2->whereNull('bookings.later_booking_date')
+                            ->whereDate('bookings.created_at', $day);
+                    });
+            });
+        } else {
+            $query->whereDate('bookings.created_at', $day);
+        }
+
+        return $query->orderBy('bookings.id')->limit($limit)->get();
+    }
+
     public function findForProvider(Driver $provider, int $bookingId): ?Booking
     {
         return $this->baseQuery($provider)->where('bookings.id', $bookingId)->first();
     }
 
-    public function transition(Driver $provider, Booking $booking, string $action, ?string $note = null): Booking
+    public function transition(Driver $provider, Booking $booking, string $action, ?string $note = null, array $context = []): Booking
     {
         $booking = $this->findForProvider($provider, (int) $booking->id);
         if (!$booking) {
@@ -64,20 +90,138 @@ class ProviderJobLifecycleService
             'actor_type' => 'provider',
             'actor_id' => $provider->id,
             'note' => $note ?: null,
+            'meta' => $context,
         ];
+        $direct = $this->isDirectEngagement($booking);
+
+        if ($action === 'accept') {
+            $this->assertDirect($direct);
+            if ($current !== ProviderJobStatus::REQUESTED) {
+                throw ValidationException::withMessages(['job' => 'This engagement is no longer waiting for a response.']);
+            }
+            $eta = $this->etaMinutes($context);
+            $attributes = [];
+            if (Schema::hasColumn('bookings', 'provider_substatus')) {
+                $attributes['provider_substatus'] = ProviderJobStatus::PROVIDER_ACCEPTED;
+            }
+            $booking = $this->states->transition($booking, ProviderJobStatus::ACCEPTED, $attributes, $meta);
+            $this->writeEngagementMeta($booking, [
+                'eta_minutes' => $eta,
+                'accepted_at' => now()->toIso8601String(),
+            ]);
+            $this->notifyCustomerForEngagement(
+                $booking,
+                'direct_engagement_accepted',
+                'Provider accepted your engagement',
+                $this->providerName($provider) . ' accepted and will arrive in about ' . $eta . ' minutes.',
+                ['booking_id' => $booking->id, 'eta_minutes' => $eta]
+            );
+            $this->reliability->recordResponse($booking, 'accepted');
+
+            return $booking;
+        }
+
+        if ($action === 'decline') {
+            $this->assertDirect($direct);
+            if ($current !== ProviderJobStatus::REQUESTED) {
+                throw ValidationException::withMessages(['job' => 'This engagement is no longer waiting for a response.']);
+            }
+            $attributes = [];
+            if (Schema::hasColumn('bookings', 'cancel_reason_code')) {
+                $attributes['cancel_reason_code'] = 'provider_declined_direct_engage';
+            }
+            if (Schema::hasColumn('bookings', 'provider_substatus')) {
+                $attributes['provider_substatus'] = null;
+            }
+            $booking = $this->states->transition($booking, ProviderJobStatus::DRIVER_CANCELLED, $attributes, $meta);
+            $this->writeEngagementMeta($booking, [
+                'declined_at' => now()->toIso8601String(),
+                'decline_note' => $note,
+            ]);
+            $this->notifyCustomerForEngagement(
+                $booking,
+                'direct_engagement_declined',
+                'Provider declined your engagement',
+                $this->providerName($provider) . ' declined this engagement. Other shortlisted providers are suggested.',
+                ['booking_id' => $booking->id, 'provider_id' => $provider->id]
+            );
+            $this->reliability->recordResponse($booking, 'declined');
+            $this->reliability->recordCancellation($booking, $note);
+
+            return $booking;
+        }
+
+        if ($action === 'on_the_way') {
+            $this->assertDirect($direct);
+            if ($current !== ProviderJobStatus::ACCEPTED) {
+                throw ValidationException::withMessages(['job' => 'Mark the job on the way after accepting it.']);
+            }
+            $attributes = [];
+            if (Schema::hasColumn('bookings', 'provider_substatus')) {
+                $attributes['provider_substatus'] = ProviderJobStatus::PROVIDER_EN_ROUTE;
+            }
+            $booking = $this->states->transition($booking, ProviderJobStatus::ACCEPTED, $attributes, $meta);
+            $this->writeEngagementMeta($booking, ['on_the_way_at' => now()->toIso8601String()]);
+            $this->notifyCustomerForEngagement(
+                $booking,
+                'direct_engagement_on_the_way',
+                'Provider is on the way',
+                $this->providerName($provider) . ' is on the way to your job location.',
+                ['booking_id' => $booking->id]
+            );
+
+            return $booking;
+        }
 
         if ($action === 'arrived') {
             if ($current !== ProviderJobStatus::ACCEPTED) {
                 throw ValidationException::withMessages(['job' => 'Mark the job arrived only after it has been accepted.']);
             }
-            return $this->states->transition($booking, ProviderJobStatus::ARRIVED, [], $meta);
+            $evidence = $direct ? $this->arrivalEvidence($booking, $context) : null;
+            $attributes = [];
+            if (Schema::hasColumn('bookings', 'provider_substatus')) {
+                $attributes['provider_substatus'] = ProviderJobStatus::PROVIDER_ARRIVED;
+            }
+            $booking = $this->states->transition($booking, ProviderJobStatus::ARRIVED, $attributes, $meta);
+            $this->writeEngagementMeta($booking, [
+                'arrived_at' => now()->toIso8601String(),
+                'arrival' => $evidence,
+            ]);
+            if ($direct) {
+                $this->notifyCustomerForEngagement(
+                    $booking,
+                    'direct_engagement_arrived',
+                    'Provider has arrived',
+                    $this->providerName($provider) . ' has arrived at the job location.',
+                    ['booking_id' => $booking->id, 'arrival' => $evidence]
+                );
+            }
+            $this->reliability->recordArrival($booking);
+
+            return $booking;
         }
 
         if ($action === 'started') {
             if (!in_array($current, [ProviderJobStatus::ACCEPTED, ProviderJobStatus::ARRIVED], true)) {
                 throw ValidationException::withMessages(['job' => 'This job cannot be started from its current status.']);
             }
-            return $this->states->transition($booking, ProviderJobStatus::STARTED, [], $meta);
+            $attributes = [];
+            if (Schema::hasColumn('bookings', 'provider_substatus') && $direct) {
+                $attributes['provider_substatus'] = ProviderJobStatus::PROVIDER_STARTED;
+            }
+            $booking = $this->states->transition($booking, ProviderJobStatus::STARTED, $attributes, $meta);
+            if ($direct) {
+                $this->writeEngagementMeta($booking, ['started_at' => now()->toIso8601String()]);
+                $this->notifyCustomerForEngagement(
+                    $booking,
+                    'direct_engagement_started',
+                    'Job in progress',
+                    $this->providerName($provider) . ' started the job.',
+                    ['booking_id' => $booking->id]
+                );
+            }
+
+            return $booking;
         }
 
         if ($action === 'completed') {
@@ -96,8 +240,19 @@ class ProviderJobLifecycleService
                 $hours = max(1, (int) config('web.provider_auto_confirm_hours', 48));
                 $attributes['auto_confirm_at'] = now()->addHours($hours);
             }
+            $booking = $this->states->transition($booking, ProviderJobStatus::STARTED, $attributes, $meta);
+            if ($direct) {
+                $this->writeEngagementMeta($booking, ['completed_at' => now()->toIso8601String()]);
+                $this->notifyCustomerForEngagement(
+                    $booking,
+                    'direct_engagement_completed',
+                    'Job complete — please confirm',
+                    $this->providerName($provider) . ' marked the job complete. Please confirm it.',
+                    ['booking_id' => $booking->id]
+                );
+            }
 
-            return $this->states->transition($booking, ProviderJobStatus::STARTED, $attributes, $meta);
+            return $booking;
         }
 
         throw ValidationException::withMessages(['job' => 'Unknown job action.']);
@@ -129,11 +284,23 @@ class ProviderJobLifecycleService
             $attributes['auto_confirm_at'] = null;
         }
 
-        return $this->states->transition($booking, ProviderJobStatus::DRIVER_CANCELLED, $attributes, [
+        $booking = $this->states->transition($booking, ProviderJobStatus::DRIVER_CANCELLED, $attributes, [
             'actor_type' => 'provider',
             'actor_id' => $provider->id,
             'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
         ]);
+        if ($this->isDirectEngagement($booking)) {
+            $this->notifyCustomerForEngagement(
+                $booking,
+                'direct_engagement_cancelled',
+                'Provider cancelled the job',
+                $this->providerName($provider) . ' cancelled this engagement.',
+                ['booking_id' => $booking->id]
+            );
+        }
+        $this->reliability->recordCancellation($booking, $note);
+
+        return $booking;
     }
 
     public function confirmCompletion(Booking $booking, ?int $customerId = null, bool $automatic = false): Booking
@@ -180,11 +347,27 @@ class ProviderJobLifecycleService
                 $attributes['auto_confirm_at'] = null;
             }
 
-            return $this->states->transition($locked, ProviderJobStatus::COMPLETED, $attributes, [
+            $completed = $this->states->transition($locked, ProviderJobStatus::COMPLETED, $attributes, [
                 'actor_type' => $automatic ? 'system' : 'customer',
                 'actor_id' => $automatic ? null : $customerId,
                 'note' => $automatic ? 'Auto-confirmed after the confirmation window.' : 'Customer confirmed job completion.',
             ]);
+            if ($this->isDirectEngagement($completed)) {
+                $provider = Driver::find($completed->driver_id);
+                if ($provider) {
+                    $this->notifications->notifyProvider(
+                        $provider,
+                        $completed,
+                        'direct_engagement_confirmed',
+                        'Customer confirmed completion',
+                        'The customer confirmed the job as complete.',
+                        ['booking_id' => $completed->id, 'status' => ProviderJobStatus::COMPLETED]
+                    );
+                }
+            }
+            $this->reliability->recordCompletion($completed);
+
+            return $completed;
         });
     }
 
@@ -229,6 +412,8 @@ class ProviderJobLifecycleService
         $status = (int) $booking->booking_status;
         $pending = $this->isAwaitingConfirmation($booking);
         $meta = $this->webMeta($booking);
+        $engagement = $this->engagementMeta($booking);
+        $direct = $this->isDirectEngagement($booking);
 
         return [
             'id' => (int) $booking->id,
@@ -237,6 +422,13 @@ class ProviderJobLifecycleService
             'status' => $status,
             'status_label' => $this->statusLabel($booking),
             'status_tone' => $this->statusTone($status, $pending),
+            'is_direct_engagement' => $direct,
+            'provider_substatus' => Schema::hasColumn('bookings', 'provider_substatus') ? ($booking->provider_substatus ?: null) : null,
+            'eta_minutes' => $engagement['eta_minutes'] ?? null,
+            'job_location' => $engagement['job_location'] ?? $booking->pickup_location,
+            'job_latitude' => $engagement['job_latitude'] ?? $booking->pickup_latitude,
+            'job_longitude' => $engagement['job_longitude'] ?? $booking->pickup_longitude,
+            'arrival' => $engagement['arrival'] ?? null,
             'pickup_location' => $booking->pickup_location,
             'drop_location' => $booking->drop_location,
             'description' => $booking->additional_notes,
@@ -250,6 +442,8 @@ class ProviderJobLifecycleService
             'dispute_status' => $booking->dispute_status ?? null,
             'allowed_actions' => $this->allowedActions($booking),
             'history' => $this->history($booking),
+            'rating' => $direct ? $this->ratings->reviewForBooking($booking) : null,
+            'no_show_report' => $direct ? $this->reliability->reportForBooking($booking) : null,
         ];
     }
 
@@ -258,7 +452,7 @@ class ProviderJobLifecycleService
         $query = Booking::query()->where('bookings.driver_id', $provider->id);
 
         if (Schema::hasColumn('bookings', 'dispatch_mode')) {
-            $query->where('bookings.dispatch_mode', 'web_bid');
+            $query->whereIn('bookings.dispatch_mode', ['web_bid', 'direct_engage']);
         }
         if ($provider->merchant_id) {
             $query->where('bookings.merchant_id', $provider->merchant_id);
@@ -287,6 +481,31 @@ class ProviderJobLifecycleService
             return [];
         }
 
+        if ($this->isDirectEngagement($booking)) {
+            $actions = [];
+            if ($status === ProviderJobStatus::REQUESTED) {
+                $actions[] = 'accept';
+                $actions[] = 'decline';
+            }
+            if ($status === ProviderJobStatus::ACCEPTED) {
+                $actions[] = 'on_the_way';
+                $actions[] = 'arrived';
+                $actions[] = 'started';
+            }
+            if ($status === ProviderJobStatus::ARRIVED) {
+                $actions[] = 'started';
+            }
+            if ($status === ProviderJobStatus::STARTED && !$this->isAwaitingConfirmation($booking)) {
+                $actions[] = 'completed';
+            }
+            if (in_array($status, [ProviderJobStatus::ACCEPTED, ProviderJobStatus::ARRIVED, ProviderJobStatus::STARTED], true)
+                && !$this->isAwaitingConfirmation($booking)) {
+                $actions[] = 'cancelled';
+            }
+
+            return $actions;
+        }
+
         $actions = [];
         if ($status === ProviderJobStatus::ACCEPTED) {
             $actions[] = 'arrived';
@@ -309,6 +528,19 @@ class ProviderJobLifecycleService
     {
         if ($this->isAwaitingConfirmation($booking)) {
             return 'Awaiting customer confirmation';
+        }
+        if ($this->isDirectEngagement($booking)) {
+            $status = (int) $booking->booking_status;
+            $substatus = Schema::hasColumn('bookings', 'provider_substatus') ? (string) ($booking->provider_substatus ?? '') : '';
+            if ($status === ProviderJobStatus::REQUESTED) {
+                return 'Engaged';
+            }
+            if ($status === ProviderJobStatus::ACCEPTED && $substatus === ProviderJobStatus::PROVIDER_EN_ROUTE) {
+                return 'On the way';
+            }
+            if ($status === ProviderJobStatus::DRIVER_CANCELLED) {
+                return 'Declined by you';
+            }
         }
 
         $providerStatus = ProviderJobStatus::legacyToProvider((int) $booking->booking_status);
@@ -433,6 +665,114 @@ class ProviderJobLifecycleService
     {
         $providerStatus = ProviderJobStatus::legacyToProvider($status);
         return ucwords(str_replace('_', ' ', $providerStatus));
+    }
+
+    private function assertDirect(bool $direct): void
+    {
+        if (!$direct) {
+            throw ValidationException::withMessages(['job' => 'This action is only available for direct engagements.']);
+        }
+    }
+
+    private function isDirectEngagement(Booking $booking): bool
+    {
+        return Schema::hasColumn('bookings', 'dispatch_mode')
+            && (string) ($booking->dispatch_mode ?? '') === 'direct_engage';
+    }
+
+    private function etaMinutes(array $context): int
+    {
+        $max = max(1, (int) config('web.engagement_eta_max_minutes', 240));
+        $eta = (int) ($context['eta_minutes'] ?? 0);
+        if ($eta <= 0 || $eta > $max) {
+            throw ValidationException::withMessages([
+                'eta_minutes' => 'Provide an ETA between 1 and ' . $max . ' minutes.',
+            ]);
+        }
+
+        return $eta;
+    }
+
+    private function arrivalEvidence(Booking $booking, array $context): array
+    {
+        $lat = $this->numericOrNull($context['lat'] ?? $context['latitude'] ?? null);
+        $lng = $this->numericOrNull($context['lng'] ?? $context['longitude'] ?? null);
+        if ($lat === null || $lng === null) {
+            throw ValidationException::withMessages([
+                'location' => 'Share your GPS location to confirm arrival.',
+            ]);
+        }
+
+        $engagement = $this->engagementMeta($booking);
+        $jobLat = $this->numericOrNull($engagement['job_latitude'] ?? $booking->pickup_latitude ?? null);
+        $jobLng = $this->numericOrNull($engagement['job_longitude'] ?? $booking->pickup_longitude ?? null);
+        $radius = max(1, (int) config('web.engagement_arrival_radius_meters', 300));
+        $distance = null;
+        if ($jobLat !== null && $jobLng !== null) {
+            $distance = round($this->areas->haversineKm($lat, $lng, $jobLat, $jobLng) * 1000, 1);
+        }
+
+        return [
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'job_latitude' => $jobLat,
+            'job_longitude' => $jobLng,
+            'distance_meters' => $distance,
+            'radius_meters' => $radius,
+            'verified' => $distance !== null && $distance <= $radius,
+            'recorded_at' => now()->toIso8601String(),
+        ];
+    }
+
+    private function numericOrNull($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return is_numeric($value) ? (float) $value : null;
+    }
+
+    private function notifyCustomerForEngagement(Booking $booking, string $type, string $title, string $body, array $data = []): void
+    {
+        $customer = User::find($booking->user_id);
+        if (!$customer) {
+            return;
+        }
+
+        $this->notifications->notifyCustomer($customer, $booking, $type, $title, $body, $data);
+    }
+
+    private function providerName(Driver $provider): string
+    {
+        $name = trim(($provider->first_name ?? '') . ' ' . ($provider->last_name ?? ''));
+
+        return $name !== '' ? $name : 'The provider';
+    }
+
+    private function engagementMeta(Booking $booking): array
+    {
+        if (!Schema::hasColumn('bookings', 'additional_information')) {
+            return [];
+        }
+
+        $raw = $booking->additional_information;
+        $raw = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+
+        return (array) ($raw['web_engagement'] ?? []);
+    }
+
+    private function writeEngagementMeta(Booking $booking, array $meta): void
+    {
+        if (!Schema::hasColumn('bookings', 'additional_information')) {
+            return;
+        }
+
+        $raw = $booking->additional_information;
+        $raw = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+        $raw['web_engagement'] = array_merge($this->engagementMeta($booking), $meta);
+        $booking->additional_information = json_encode($raw);
+        $booking->save();
     }
 
     private function webMeta(Booking $booking): array

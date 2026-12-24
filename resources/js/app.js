@@ -1,5 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+window.L = L;
+window.dispatchEvent(new Event('fixcycle:leaflet-ready'));
 import Alpine from 'alpinejs';
 import api, {
     isLoggedIn,
@@ -14,6 +16,7 @@ import api, {
 import { staticCountries, flagEmoji } from './countries';
 import {
     createMap,
+    addMapPin,
     makePin,
     makeCarIcon,
     decodePolyline,
@@ -202,6 +205,7 @@ Alpine.data('appShell', () => ({
     nav: [
         { label: 'Home', path: '/app', icon: 'home' },
         { label: 'Requests', path: '/app/requests', icon: 'bookings' },
+        { label: 'Engage', path: '/app/engagements', icon: 'star' },
         { label: 'Bookings', path: '/app/bookings', icon: 'bookings' },
         { label: 'Wallet', path: '/app/wallet', icon: 'wallet' },
         { label: 'Profile', path: '/app/profile', icon: 'profile' },
@@ -1559,6 +1563,291 @@ Alpine.data('webRequestDetail', () => ({
     async cancelRequest() { if (!confirm('Cancel this request?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/cancel', {}); if (!r.ok) throw new Error(r.message); await this.load(); } catch(e){ this.error=e.message||'Could not cancel.'; } finally { this.acting=false; } },
     async chooseBid(bidId) { if (!confirm('Select this provider?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/bids/' + bidId + '/choose', {}); if (!r.ok) throw new Error(r.message); await this.load(); toast('Provider selected'); } catch(e){ this.error=e.message||'Could not select bid.'; } finally { this.acting=false; } },
     async confirmJob() { if (!confirm('Confirm this job was completed?')) return; this.acting = true; try { const r = await api.post('/api/user/web/requests/' + window.requestId + '/confirm', {}); if (!r.ok) throw new Error(r.message); await this.load(); toast('Job confirmed'); } catch(e){ this.error=e.message||'Could not confirm job.'; } finally { this.acting=false; } },
+}));
+
+/* ---------- direct engagements ---------- */
+
+Alpine.data('webEngagementsScreen', () => ({
+    items: [], notifications: [], unread: 0, loading: true, error: '',
+    async init() {
+        await this.load();
+    },
+    async load() {
+        this.loading = true;
+        this.error = '';
+        try {
+            const [list, notices] = await Promise.all([
+                api.post('/api/user/web/engagements', {}),
+                api.post('/api/user/web/engagements/notifications', {}),
+            ]);
+            if (!list.ok) throw new Error(list.message || 'Could not load engagements.');
+            this.items = Array.isArray(list.data) ? list.data : [];
+            if (notices.ok) {
+                this.notifications = Array.isArray(notices.data?.items) ? notices.data.items : [];
+                this.unread = Number(notices.data?.unread || 0);
+            }
+        } catch (e) {
+            this.error = e.message || 'Could not load engagements.';
+        } finally {
+            this.loading = false;
+        }
+    },
+}));
+
+Alpine.data('webEngagementForm', () => ({
+    saving: false, error: '', photos: [], map: null, marker: null,
+    form: {
+        provider_id: window.engagementProvider?.id || null,
+        service_offering_id: '', service_type_id: '', segment_id: '',
+        description: '', job_location: '', job_latitude: '', job_longitude: '',
+        later_booking_date: '', later_booking_time: '', shortlist: [],
+    },
+    async init() {
+        const ctx = window.engagementContext || {};
+        const provider = window.engagementProvider || {};
+        this.form.segment_id = ctx.segment_id || '';
+        this.form.service_type_id = ctx.service_type_id || '';
+        this.form.job_location = ctx.address || '';
+        this.form.job_latitude = ctx.lat || '';
+        this.form.job_longitude = ctx.lng || '';
+        this.loadShortlist();
+        await this.$nextTick();
+        this.initMap();
+    },
+    loadShortlist() {
+        try {
+            const raw = JSON.parse(localStorage.getItem('fixcycle_shortlist') || '[]');
+            this.form.shortlist = Array.isArray(raw)
+                ? raw.map((item) => (typeof item === 'object' ? item?.id : item)).filter(Boolean)
+                : [];
+        } catch (e) {
+            this.form.shortlist = [];
+        }
+    },
+    initMap() {
+        if (!this.$refs.map || !window.createMap) return;
+        const lat = Number(this.form.job_latitude) || 6.5244;
+        const lng = Number(this.form.job_longitude) || 3.3792;
+        this.map = window.createMap(this.$refs.map, {
+            center: [lat, lng],
+            zoom: this.form.job_latitude && this.form.job_longitude ? 15 : 12,
+            onClick: (e) => this.setPin(e.latlng.lat, e.latlng.lng, true),
+        });
+        if (this.form.job_latitude && this.form.job_longitude) {
+            this.marker = addMapPin(this.map, [lat, lng], '#287D1B', 'Job location');
+        }
+    },
+    setPin(lat, lng, reverse = false) {
+        this.form.job_latitude = Number(lat).toFixed(6);
+        this.form.job_longitude = Number(lng).toFixed(6);
+        if (this.marker) this.marker.setLatLng([lat, lng]);
+        else this.marker = addMapPin(this.map, [lat, lng], '#287D1B', 'Job location');
+        this.map.setView([lat, lng], Math.max(this.map.getZoom(), 14));
+        if (reverse && !this.form.job_location && window.reverseGeocode) {
+            window.reverseGeocode({ lat, lng }).then((address) => {
+                if (address) this.form.job_location = address;
+            }).catch(() => {});
+        }
+    },
+    locate() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(
+            (pos) => this.setPin(pos.coords.latitude, pos.coords.longitude, true),
+            () => { this.error = 'Location permission is required to set the exact job location.'; },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    },
+    setPhotos(e) {
+        this.photos = Array.from(e.target.files || []);
+    },
+    async submit() {
+        this.saving = true;
+        this.error = '';
+        try {
+            this.loadShortlist();
+            const fd = new FormData();
+            Object.entries(this.form).forEach(([key, value]) => {
+                if (key === 'shortlist') {
+                    value.forEach((id) => fd.append('shortlist[]', id));
+                    return;
+                }
+                if (value !== null && value !== undefined && value !== '') fd.append(key, value);
+            });
+            this.photos.forEach((photo) => fd.append('photos[]', photo));
+            const headers = { Accept: 'application/json' };
+            const token = localStorage.getItem('fixcycle_token');
+            if (token) headers.Authorization = 'Bearer ' + token;
+            const res = await fetch('/api/user/web/engagements/create', { method: 'POST', headers, body: fd });
+            const body = await res.json().catch(() => ({}));
+            if (String(body.result) !== '1') throw new Error(body.message || 'Could not create engagement.');
+            location.href = '/app/engagements/' + body.data?.id;
+        } catch (e) {
+            this.error = e.message || 'Could not create engagement.';
+        } finally {
+            this.saving = false;
+        }
+    },
+}));
+
+Alpine.data('webEngagementDetail', () => ({
+    engagement: null, contact: null, notifications: [], loading: true, acting: false, error: '', poll: null,
+    rating: 0, ratingReason: '', ratingTags: [], savingRating: false,
+    noShowReason: '', savingReport: false,
+    webRatingTags: window.webRatingTags || [], webNoShowQuickReasons: window.webNoShowQuickReasons || [],
+    async init() {
+        await this.load();
+        this.poll = setInterval(() => this.load(true), 12000);
+        window.addEventListener('beforeunload', () => this.poll && clearInterval(this.poll));
+    },
+    async load(silent = false) {
+        if (!silent) this.loading = true;
+        this.error = '';
+        try {
+            const [detail, notices] = await Promise.all([
+                api.post('/api/user/web/engagements/' + window.engagementId, {}),
+                api.post('/api/user/web/engagements/notifications', {}),
+            ]);
+            if (!detail.ok) throw new Error(detail.message || 'Could not load engagement.');
+            this.engagement = detail.data;
+            if (notices.ok) this.notifications = Array.isArray(notices.data?.items) ? notices.data.items : [];
+        } catch (e) {
+            if (!silent) this.error = e.message || 'Could not load engagement.';
+        } finally {
+            this.loading = false;
+        }
+    },
+    async revealContact() {
+        this.acting = true;
+        this.error = '';
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/contact', {});
+            if (!r.ok) throw new Error(r.message || 'Could not reveal contact.');
+            this.contact = r.data;
+        } catch (e) {
+            this.error = e.message || 'Could not reveal contact.';
+        } finally {
+            this.acting = false;
+        }
+    },
+    async cancelEngagement() {
+        if (!confirm('Cancel this engagement?')) return;
+        this.acting = true;
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/cancel', {});
+            if (!r.ok) throw new Error(r.message || 'Could not cancel engagement.');
+            await this.load();
+            toast('Engagement cancelled');
+        } catch (e) {
+            this.error = e.message || 'Could not cancel engagement.';
+        } finally {
+            this.acting = false;
+        }
+    },
+    toggleRatingTag(tag) {
+        this.ratingTags = this.ratingTags.includes(tag)
+            ? this.ratingTags.filter((item) => item !== tag)
+            : [...this.ratingTags, tag];
+    },
+    async submitRating() {
+        if (!this.rating) {
+            this.error = 'Choose a star rating first.';
+            return;
+        }
+        this.savingRating = true;
+        this.error = '';
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/rate', {
+                rating: Number(this.rating),
+                reason: this.ratingReason,
+                tags: this.ratingTags,
+            });
+            if (!r.ok) throw new Error(r.message || 'Could not submit rating.');
+            this.rating = 0;
+            this.ratingReason = '';
+            this.ratingTags = [];
+            await this.load();
+            toast('Rating submitted');
+        } catch (e) {
+            this.error = e.message || 'Could not submit rating.';
+        } finally {
+            this.savingRating = false;
+        }
+    },
+    async reportNoShow() {
+        if (!confirm('Report that the provider did not arrive?')) return;
+        this.savingReport = true;
+        this.error = '';
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/no-show', { reason: this.noShowReason });
+            if (!r.ok) throw new Error(r.message || 'Could not submit no-show report.');
+            this.noShowReason = '';
+            await this.load();
+            toast('No-show report submitted');
+        } catch (e) {
+            this.error = e.message || 'Could not submit no-show report.';
+        } finally {
+            this.savingReport = false;
+        }
+    },
+    async confirmJob() {
+        if (!confirm('Confirm this job was completed?')) return;
+        this.acting = true;
+        try {
+            const r = await api.post('/api/user/web/engagements/' + window.engagementId + '/confirm', {});
+            if (!r.ok) throw new Error(r.message || 'Could not confirm completion.');
+            await this.load();
+            toast('Job confirmed');
+        } catch (e) {
+            this.error = e.message || 'Could not confirm completion.';
+        } finally {
+            this.acting = false;
+        }
+    },
+}));
+
+Alpine.data('webProviderEngagement', () => ({
+    eta: '', note: '', error: '', busy: false,
+    respond(action) {
+        if (action === 'accept' && !Number(this.eta)) {
+            this.error = 'Provide the ETA in minutes.';
+            return;
+        }
+        this.$refs.respondAction.value = action;
+        this.$refs.respondEta.value = this.eta;
+        this.$refs.respondNote.value = this.note || '';
+        this.$refs.respondForm.submit();
+    },
+    async updateStatus(action) {
+        this.error = '';
+        if (action === 'arrived') {
+            const ok = await this.captureLocation();
+            if (!ok) return;
+        }
+        this.$refs.statusAction.value = action;
+        this.$refs.statusNote.value = this.note || '';
+        this.$refs.statusForm.submit();
+    },
+    captureLocation() {
+        if (!navigator.geolocation) {
+            this.error = 'Location permission is required to confirm arrival.';
+            return Promise.resolve(false);
+        }
+        return new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    this.$refs.statusLat.value = Number(pos.coords.latitude).toFixed(6);
+                    this.$refs.statusLng.value = Number(pos.coords.longitude).toFixed(6);
+                    this.$refs.statusAccuracy.value = Number(pos.coords.accuracy || 0).toFixed(1);
+                    resolve(true);
+                },
+                () => {
+                    this.error = 'Location permission is required to confirm arrival.';
+                    resolve(false);
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        });
+    },
 }));
 
 /* ---------- support / faq ---------- */

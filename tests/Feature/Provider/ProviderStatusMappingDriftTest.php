@@ -4,7 +4,7 @@ namespace Tests\Feature\Provider;
 
 use App\Enums\ProviderJobStatus;
 use App\Http\Controllers\Helper\CommonController;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class ProviderStatusMappingDriftTest extends TestCase
 {
@@ -35,6 +35,6 @@ class ProviderStatusMappingDriftTest extends TestCase
             }
         }
 
-        $this->assertSame(ProviderJobStatus::EXPIRED, ProviderJobStatus::legacyToProvider(1016));
+        $this->assertSame(ProviderJobStatus::PROVIDER_EXPIRED, ProviderJobStatus::legacyToProvider(1016));
     }
 }

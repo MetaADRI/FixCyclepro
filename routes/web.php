@@ -188,6 +188,9 @@ Route::prefix('merchant/admin')->group(function () {
         Route::get('taxicompany/statusupdate/{id}', 'Merchant\TaxiCompanyController@statusupdate')->name('taxicompany.status');
 
         //        Route::resource('taxicompany', 'Merchant\TaxiCompanyController');
+        Route::get('provider-moderation', 'Merchant\ProviderModerationController@index')->name('merchant.provider-moderation.index');
+        Route::post('provider-moderation/{report}/resolve', 'Merchant\ProviderModerationController@resolve')->name('merchant.provider-moderation.resolve');
+        Route::post('provider-moderation/penalties/{penalty}/reverse', 'Merchant\ProviderModerationController@reverse')->name('merchant.provider-moderation.reverse');
         Route::get('taxi-company', ['as' => 'merchant.taxi-company', 'uses' => 'Merchant\TaxiCompanyController@index']);
         Route::get('taxi-company/add/{id?}', ['as' => 'merchant.taxi-company.add', 'uses' => 'Merchant\TaxiCompanyController@add']);
         Route::post('taxi-company/save/{id?}', ['as' => 'merchant.taxi-company.save', 'uses' => 'Merchant\TaxiCompanyController@save']);
@@ -1591,6 +1594,17 @@ Route::get('/app/requests/new', function () { return view('web.app.request-creat
 Route::get('/app/requests/{id}', function ($id) { return view('web.app.request-show', ['requestId' => $id]); })->name('web.requests.show');
 Route::get('/app/requests/{id}/edit', function ($id) { return view('web.app.request-edit', ['requestId' => $id]); })->name('web.requests.edit');
 
+Route::get('/app/discover', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'index'])->name('web.discover');
+Route::get('/app/discover/providers', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'providers'])->name('web.discover.providers');
+Route::get('/app/discover/service-areas', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'serviceAreas'])->name('web.discover.service-areas');
+Route::get('/app/discover/geocode', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'geocode'])->name('web.discover.geocode');
+Route::get('/app/discover/reverse', [\App\Http\Controllers\Web\Customer\ProviderDiscoveryController::class, 'reverse'])->name('web.discover.reverse');
+Route::get('/app/providers/{id}', [\App\Http\Controllers\Web\Customer\ProviderProfileController::class, 'show'])->name('web.providers.show');
+Route::get('/app/engagements', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'index'])->name('web.engagements.index');
+Route::get('/app/engagements/new', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'create'])->name('web.engagements.create');
+Route::get('/app/engagements/{id}', [\App\Http\Controllers\Web\Customer\WebEngagementController::class, 'show'])->name('web.engagements.show');
+
+
 Route::get('/offline', function () {
     return view('web.offline');
 })->name('web.offline');
@@ -1607,6 +1621,8 @@ Route::prefix('provider')->name('provider.')->group(function () {
     });
     Route::middleware(['provider.auth', 'throttle:120,1'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\Provider\DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/availability/toggle', [\App\Http\Controllers\Web\Provider\AvailabilityController::class, 'toggle'])->name('availability.toggle');
+        Route::post('/availability/heartbeat', [\App\Http\Controllers\Web\Provider\AvailabilityController::class, 'heartbeat'])->name('availability.heartbeat');
         Route::get('/requests', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'index'])->name('requests.index');
         Route::get('/requests/feed', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'feed'])->name('requests.feed');
         Route::get('/requests/{id}', [\App\Http\Controllers\Web\Provider\RequestsController::class, 'show'])->name('requests.show');
@@ -1615,6 +1631,16 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/jobs/{id}', [\App\Http\Controllers\Web\Provider\JobsController::class, 'show'])->name('jobs.show');
         Route::post('/jobs/{id}/status', [\App\Http\Controllers\Web\Provider\JobsController::class, 'status'])->name('jobs.status');
         Route::post('/jobs/{id}/cancel', [\App\Http\Controllers\Web\Provider\JobsController::class, 'cancel'])->name('jobs.cancel');
+        Route::get('/engagements', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'index'])->name('engagements.index');
+        Route::get('/engagements/suggestions/{id}', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'suggestions'])->name('engagements.suggestions');
+        Route::post('/engagements/notifications/{id}/read', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'markNotificationRead'])->name('engagements.notifications.read');
+        Route::get('/engagements/{id}', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'show'])->name('engagements.show');
+        Route::post('/engagements/{id}/respond', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'respond'])->name('engagements.respond');
+        Route::post('/engagements/{id}/status', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'status'])->name('engagements.status');
+        Route::post('/engagements/{id}/review', [\App\Http\Controllers\Web\Provider\EngagementController::class, 'replyReview'])->name('engagements.review');
+        Route::get('/reliability', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'index'])->name('reliability.index');
+        Route::post('/no-show-reports/{id}/respond', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'respond'])->name('no-show-reports.respond');
+        Route::post('/penalties/{id}/appeal', [\App\Http\Controllers\Web\Provider\ProviderReliabilityController::class, 'appeal'])->name('penalties.appeal');
         Route::get('/onboarding', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/save', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'save'])->name('onboarding.save');
         Route::post('/onboarding/submit', [\App\Http\Controllers\Web\Provider\OnboardingController::class, 'submit'])->name('onboarding.submit');
