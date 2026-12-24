@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Create provider account' }} - {{ config('app.name', 'Fixcycle') }}</title>
+    <meta name="theme-color" content="#287D1B">
+    <meta name="description" content="Create a Fixcycle provider account to receive customer requests.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-icon-192.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-icon-512.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -14,7 +24,7 @@
     @endif
 </head>
 <body class="brand-glow min-h-screen bg-surface-muted text-slate-900 dark:text-white">
-    <main class="mx-auto flex min-h-screen max-w-5xl items-center p-4 py-10 sm:p-6">
+    <main x-data="{ showPassword: false, showConfirmPassword: false }" class="mx-auto flex min-h-screen max-w-5xl items-center p-4 py-10 sm:p-6">
         <div class="grid w-full gap-6 lg:grid-cols-2 lg:items-stretch">
             <section class="card hidden flex-col justify-between bg-gradient-to-br from-brand-600 to-brand-700 p-8 text-white lg:flex">
                 <div>
@@ -80,11 +90,27 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-sm font-medium" for="password">Password</label>
-                            <input id="password" type="password" name="password" required autocomplete="new-password" class="input w-full" />
+                            <span class="relative block">
+                                <input id="password" :type="showPassword ? 'text' : 'password'" name="password" required autocomplete="new-password" class="input w-full pr-12" />
+                                <button type="button" @click="showPassword = !showPassword" class="absolute inset-y-0 right-0 flex min-w-touch items-center justify-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" :aria-label="showPassword ? 'Hide password' : 'Show password'">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                </button>
+                            </span>
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium" for="password_confirmation">Confirm password</label>
-                            <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password" class="input w-full" />
+                            <span class="relative block">
+                                <input id="password_confirmation" :type="showConfirmPassword ? 'text' : 'password'" name="password_confirmation" required autocomplete="new-password" class="input w-full pr-12" />
+                                <button type="button" @click="showConfirmPassword = !showConfirmPassword" class="absolute inset-y-0 right-0 flex min-w-touch items-center justify-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" :aria-label="showConfirmPassword ? 'Hide password' : 'Show password'">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                </button>
+                            </span>
                         </div>
                     </div>
                     <div class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">

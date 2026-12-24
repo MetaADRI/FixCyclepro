@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Provider' }} - {{ config('app.name', 'Fixcycle') }}</title>
+    <meta name="theme-color" content="#287D1B">
+    <meta name="description" content="Manage your Fixcycle provider profile, requests, and jobs.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-icon-192.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-icon-512.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @include('web.partials.leaflet')
@@ -72,6 +82,11 @@
                 @endforeach
             </nav>
             <div class="space-y-3 border-t border-slate-200 p-4 dark:border-slate-700">
+                <button type="button" class="btn-ghost w-full justify-between" @click="Alpine.store('theme').toggle()" x-data :aria-pressed="Alpine.store('theme').mode === 'dark'">
+                    <span x-text="Alpine.store('theme').mode === 'dark' ? 'Light mode' : 'Dark mode'"></span>
+                    <svg class="h-5 w-5 dark:hidden" aria-hidden="true"><use href="#i-moon"/></svg>
+                    <svg class="hidden h-5 w-5 dark:block" aria-hidden="true"><use href="#i-sun"/></svg>
+                </button>
                 <a href="{{ route('provider.onboarding.index') }}" class="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm dark:bg-brand-600/10">
                     <span class="brand-bg brand-contrast flex h-9 w-9 items-center justify-center rounded-xl">
                         <svg class="h-4 w-4" aria-hidden="true"><use href="#i-star"/></svg>
@@ -102,6 +117,10 @@
                         </div>
                     </a>
                     <div class="flex items-center gap-2">
+                        <button type="button" class="btn-ghost h-10 w-10 !min-h-0 !min-w-0 rounded-xl !p-0" x-data @click="Alpine.store('theme').toggle()" :aria-pressed="Alpine.store('theme').mode === 'dark'" aria-label="Toggle dark mode">
+                            <svg class="h-5 w-5 dark:hidden" aria-hidden="true"><use href="#i-moon"/></svg>
+                            <svg class="hidden h-5 w-5 dark:block" aria-hidden="true"><use href="#i-sun"/></svg>
+                        </button>
                         <form method="POST" action="{{ route('provider.availability.toggle') }}">
                             @csrf
                             <input type="hidden" name="is_active_now" value="{{ $providerActive ? 0 : 1 }}">
