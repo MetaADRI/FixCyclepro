@@ -6,6 +6,7 @@ namespace App\Exceptions;
 use Exception;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Throwable;
@@ -52,6 +53,16 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception)
     {
+        if ($exception instanceof TokenMismatchException) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Your session expired. Please refresh and try again.'], 419);
+            }
+
+            return redirect()
+                ->back()
+                ->withInput($request->except($this->dontFlash))
+                ->withErrors(['session' => 'Your session expired. Please try again.']);
+        }
         if ($exception instanceof MethodNotAllowedHttpException)
         {
             abort(404, 'Unauthorized action.');

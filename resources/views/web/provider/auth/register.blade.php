@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Create provider account' }} - {{ config('app.name', 'Fixcycle') }}</title>
-    <meta name="theme-color" content="#287D1B">
+    <meta name="theme-color" content="#000000">
     <meta name="description" content="Create a Fixcycle provider account to receive customer requests.">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="/manifest.webmanifest?v=3">
+    <link rel="manifest" href="/manifest.webmanifest?v=4">
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-splash-192.png') }}">
-    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-splash-512.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-splash-apple-touch.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-splash-192.png?v=4') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-splash-512.png?v=4') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-splash-apple-touch.png?v=4') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
