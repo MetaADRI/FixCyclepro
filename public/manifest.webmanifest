@@ -11,25 +11,25 @@
   "lang": "en",
   "icons": [
     {
-      "src": "/images/fixcycle-icon-192.png",
+      "src": "/images/fixcycle-splash-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/fixcycle-icon-512.png",
+      "src": "/images/fixcycle-splash-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/fixcycle-icon-maskable-192.png",
+      "src": "/images/fixcycle-splash-maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/images/fixcycle-icon-maskable-512.png",
+      "src": "/images/fixcycle-splash-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

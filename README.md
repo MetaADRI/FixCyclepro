@@ -46,6 +46,11 @@ Provider web (`/provider/login`) — 10 approved, 100%-complete Lusaka profiles 
 | `provider.demo.09@fixcycle.test` | Mulenga Mubanga | House cleaner | Olympia |
 | `provider.demo.10@fixcycle.test` | Hamaamba Siame | Solar installer | Kamwala |
 
+Phone sign-in depends on which database the app is running against:
+
+- `.env.testing` / `fixcycle_test` after `ProviderWebDemoSeeder`: provider `0955200001` (`+260955200001`), customer `0977100002` (`+260977100002`).
+- `.env` Neon demo data: provider `0971000001` (`+260971000001`), email `provider.demo@fixcycle.test`. The `+260955...` numbers only exist after seeding the test DB.
+
 Customer web (`/login`, then `/app`):
 
 - `customer.demo@fixcycle.test` (Demo Customer)

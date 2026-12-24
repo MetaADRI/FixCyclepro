@@ -7,11 +7,11 @@
     <meta name="theme-color" content="#287D1B">
     <meta name="description" content="Mobility, delivery services, everything you need on demand. Book taxis, send parcels and hire trusted handymen with {{ config('app.name', 'Fixcycle') }}.">
     <meta name="mobile-web-app-capable" content="yes">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest?v=3">
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-icon-192.png') }}">
-    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-icon-512.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-splash-192.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-splash-512.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-splash-apple-touch.png') }}">
     @include('web.partials.theme-init')
     @if (file_exists(public_path('build/manifest.json')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])

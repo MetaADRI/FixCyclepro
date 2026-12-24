@@ -10,11 +10,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest?v=3">
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-icon-192.png') }}">
-    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-icon-512.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-apple-touch.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/fixcycle-splash-192.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/fixcycle-splash-512.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/fixcycle-splash-apple-touch.png') }}">
     @include('web.partials.theme-init')
     @include('web.partials.config')
     @if (file_exists(public_path('build/manifest.json')))
@@ -46,7 +46,8 @@
                 @csrf
                 <div>
                     <label class="mb-1 block text-sm font-medium">Email or phone</label>
-                    <input name="login" value="{{ old('login') }}" required autocomplete="username" class="input w-full" />
+                    <input name="login" value="{{ old('login') }}" required autocomplete="username" placeholder="Email or Zambia phone number" class="input w-full" />
+                    <p class="mt-1 text-xs text-slate-500">Use your registered email or Zambia phone number.</p>
                 </div>
                 <div>
                     <label class="mb-1 block text-sm font-medium">Password</label>
