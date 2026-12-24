@@ -47,6 +47,8 @@ use App\Models\WalletRechargeRequest;
 use App\Http\Controllers\Helper\WalletTransaction;
 use View;
 use App\Models\UserDetail;
+use App\Services\Auth\AccountRoleGuard;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
@@ -234,6 +236,9 @@ class UserController extends Controller
                 $errors = $validator->messages()->all();
                 return response()->json(['result' => "0", 'message' => $errors[0], 'data' => []]);
             }
+            if (AccountRoleGuard::hasOtherRoleAccount($request->email, 'provider', [(int) $merchant_id])) {
+                return response()->json(['result' => "0", 'message' => 'This email address is registered as a provider account. Please use provider sign in instead.', 'data' => []]);
+            }
         }
         $request_fields = [
             'first_name' => 'required',
@@ -254,7 +259,10 @@ class UserController extends Controller
                 'required_if:user_phone_enable,1',
                 'regex:/^[0-9+]+$/',
                 function ($attribute, $value, $fail) use ($merchant_id, $string_file) {
-                    $existingUser = User::where('UserPhone', $value)
+                    if (AccountRoleGuard::hasOtherRoleAccount((string) $value, 'provider', [(int) $merchant_id])) {
+                        return $fail('This phone number is registered as a provider account. Please use provider sign in instead.');
+                    }
+                    $existingUser = User::whereIn('UserPhone', AccountRoleGuard::phoneVariants((string) $value))
                         ->where('merchant_id', $merchant_id)
                         ->first();
 
@@ -350,7 +358,7 @@ class UserController extends Controller
             $user->country_id = $request->country_id;
             $user->first_name = $request->first_name;
             $user->last_name = $request->last_name;
-            $user->UserPhone = $request->phone;
+            $user->UserPhone = $request->phone !== null ? AccountRoleGuard::normalizePhone((string) $request->phone) : null;
             $user->email = $request->email;
             $user->user_gender = $gender;
             $user->dob = $dob;
@@ -573,19 +581,26 @@ class UserController extends Controller
         }
         DB::beginTransaction();
         try {
-            $phone = $request->phone;
+            $identifier = (string) $request->phone;
             if($request->logintype && !empty($merchant->ApplicationConfiguration->email_phone_enable_on_login) && $merchant->ApplicationConfiguration->email_phone_enable_on_login == 1){
                 $request->merge(['login_type'=>$request->logintype]);
             }
             // login type will be set from middleware to check login parameter like email, phone
             $parameter = $request->login_type == "EMAIL" ? "email" : "UserPhone";
-            
-            if ($parameter == "UserPhone" && strpos($phone, '+') !== 0) {
-                $phone = '+' . $phone;
+            $phone = $parameter === 'UserPhone' ? AccountRoleGuard::normalizePhone($identifier) : $identifier;
+
+            if (AccountRoleGuard::hasOtherRoleAccount($phone, 'provider', [(int) $merchant_id])) {
+                return response()->json(['result' => "0", 'message' => 'Provider accounts cannot sign in here. Please use the provider sign in page.', 'data' => []]);
             }
-            //            $user = User::where([[$parameter, '=', $request->phone], ['merchant_id', '=', $merchant_id], ['user_delete', '=', NULL]])->latest()->first(); //commenting because user now will be soft deleted and can be restored
-            $user = User::where([[$parameter, '=', $phone], ['merchant_id', '=', $merchant_id]])->latest()->first();
-            
+
+            $userQuery = User::query()->where('merchant_id', $merchant_id);
+            if ($parameter === 'email') {
+                $userQuery->whereRaw('lower(email) = ?', [Str::lower(trim($identifier))]);
+            } else {
+                $userQuery->whereIn('UserPhone', AccountRoleGuard::phoneVariants($identifier));
+            }
+            $user = $userQuery->latest()->first();
+
             if (empty($user)) {
                 $msg = $request->login_type == "EMAIL" ? trans('api.email_not') : trans('api.phone_not');
                 return response()->json(['result' => "0", 'message' => $msg, 'data' => []]);
@@ -648,7 +663,7 @@ class UserController extends Controller
                     'grant_type' => 'password',
                     'client_id' => $client->id,
                     'client_secret' => $client->secret,
-                    'username' => $phone,
+                    'username' => $parameter === 'email' ? (string) $user->email : (string) $user->UserPhone,
                     'password' => $request->password,
                     'scope' => '',
                 ];
@@ -732,7 +747,20 @@ class UserController extends Controller
         try {
             // login type will be set from middleware to check login parameter like email, phone
             $parameter = $request->login_type == "EMAIL" ? "email" : "UserPhone";
-            $user = User::where([[$parameter, '=', $request->phone], ['merchant_id', '=', $merchant_id]])->latest()->first();
+            $identifier = (string) $request->phone;
+            $checkValue = $parameter === 'email' ? $identifier : AccountRoleGuard::normalizePhone($identifier);
+
+            if (AccountRoleGuard::hasOtherRoleAccount($checkValue, 'provider', [(int) $merchant_id])) {
+                return response()->json(['result' => "0", 'message' => 'Provider accounts cannot sign in here. Please use the provider sign in page.', 'data' => []]);
+            }
+
+            $userQuery = User::query()->where('merchant_id', $merchant_id);
+            if ($parameter === 'email') {
+                $userQuery->whereRaw('lower(email) = ?', [Str::lower(trim($identifier))]);
+            } else {
+                $userQuery->whereIn('UserPhone', AccountRoleGuard::phoneVariants($identifier));
+            }
+            $user = $userQuery->latest()->first();
             if (empty($user)) {
                 $msg = $request->login_type == "EMAIL" ? trans("$string_file.email_is_not_registered") : trans("$string_file.phone_number_is_not_registered");
 

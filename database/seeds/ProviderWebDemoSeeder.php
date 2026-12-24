@@ -28,6 +28,13 @@ class ProviderWebDemoSeeder extends Seeder
 
     private function merchant(): object
     {
+        $webMerchantId = (int) config('web.merchant_id');
+        if ($webMerchantId > 0) {
+            $merchant = DB::table('merchants')->where('id', $webMerchantId)->first();
+            if ($merchant) {
+                return $merchant;
+            }
+        }
         $merchant = DB::table('merchants')->orderBy('id')->first();
         if ($merchant) {
             return $merchant;
@@ -74,10 +81,11 @@ class ProviderWebDemoSeeder extends Seeder
                 'last_name' => $parts[1] ?? '',
                 'email' => $email,
                 'password' => Hash::make(self::DEMO_PASSWORD),
-                'UserPhone' => '0977'.str_pad((string) (1000000 + $index), 7, '0', STR_PAD_LEFT),
-                'phone' => '0977'.str_pad((string) (1000000 + $index), 7, '0', STR_PAD_LEFT),
+                'UserPhone' => '+260977'.str_pad((string) (100000 + $index), 6, '0', STR_PAD_LEFT),
+                'phone' => '+260977'.str_pad((string) (100000 + $index), 6, '0', STR_PAD_LEFT),
                 'unique_number' => 'FIXCUST'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT),
                 'PhoneVerified' => 1,
+                'EmailVerified' => 1,
                 'phone_verified_at' => now(),
                 'signup_status' => 'approved',
                 'UserStatus' => 1,
@@ -121,14 +129,19 @@ class ProviderWebDemoSeeder extends Seeder
                 'driver_country_area_id' => 1,
                 'first_name' => $profile['first'],
                 'last_name' => $profile['last'],
+                'fullName' => $profile['first'].' '.$profile['last'],
                 'email' => $email,
                 'password' => Hash::make(self::DEMO_PASSWORD),
-                'phone' => '0955'.str_pad((string) (2000000 + $i), 7, '0', STR_PAD_LEFT),
-                'phone_number' => '0955'.str_pad((string) (2000000 + $i), 7, '0', STR_PAD_LEFT),
+                'phoneNumber' => '+260955'.str_pad((string) (200000 + $i), 6, '0', STR_PAD_LEFT),
+                'phone' => '+260955'.str_pad((string) (200000 + $i), 6, '0', STR_PAD_LEFT),
+                'phone_number' => '+260955'.str_pad((string) (200000 + $i), 6, '0', STR_PAD_LEFT),
                 'phone_iso' => 'ZM',
                 'profile_image' => '',
                 'driver_admin_status' => 1,
                 'driver_delete' => 0,
+                'driver_verify_status' => 1,
+                'signupFrom' => 1,
+                'signupStep' => 1,
                 'driver_available' => 1,
                 'driver_email_verified' => 1,
                 'provider_onboarding_status' => 'approved',
@@ -460,7 +473,7 @@ class ProviderWebDemoSeeder extends Seeder
                 'booking_id' => $bookingId,
                 'user_id' => $userId,
                 'driver_id' => $provider['id'],
-                'phone_last4' => substr((string) (2000000 + $provider['id']), -4),
+                'phone_last4' => substr((string) (200000 + $provider['id']), -4),
                 'ip' => '127.0.0.1',
                 'user_agent' => 'FixCycle demo seeder',
                 'created_at' => now(),

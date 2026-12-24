@@ -16,6 +16,7 @@ class ProviderAuthTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['web.merchant_id' => 1]);
         $this->dropTables();
         if (!Schema::hasTable('merchants')) {
             Schema::create('merchants', function (Blueprint $table) {
@@ -32,6 +33,7 @@ class ProviderAuthTest extends TestCase
             $table->string('first_name')->nullable();
             $table->string('last_name')->nullable();
             $table->string('email')->nullable();
+            $table->string('UserPhone')->nullable();
             $table->string('password')->nullable();
             $table->rememberToken();
             $table->timestamps();
@@ -98,6 +100,18 @@ class ProviderAuthTest extends TestCase
         $driver->driver_delete = $attrs['driver_delete'] ?? null;
         $driver->save();
         return $driver;
+    }
+
+    private function makeCustomer(array $attrs = []): User
+    {
+        $user = new User();
+        $user->merchant_id = (int) ($attrs['merchant_id'] ?? config('web.merchant_id'));
+        $user->first_name = 'Cust';
+        $user->email = $attrs['email'] ?? 'customer@example.com';
+        $user->UserPhone = $attrs['UserPhone'] ?? '+260977100000';
+        $user->password = Hash::make($attrs['password'] ?? 'Password123!');
+        $user->save();
+        return $user;
     }
 
     public function test_guest_is_redirected_from_provider_dashboard(): void
@@ -267,6 +281,67 @@ class ProviderAuthTest extends TestCase
 
         $this->post(route('provider.register.submit'), $payload)->assertSessionHasErrors('email');
         $this->assertSame(1, Driver::where('phoneNumber', '+260970000124')->count());
+    }
+
+    public function test_customer_email_cannot_sign_in_or_register_on_provider_pages(): void
+    {
+        $merchantId = $this->makeMerchant();
+        $this->makeCustomer(['merchant_id' => $merchantId, 'email' => 'shared@example.com', 'UserPhone' => '+260977100001']);
+        RateLimiter::clear('provider-login-account:shared@example.com');
+        RateLimiter::clear('provider-login-ip:shared@example.com|127.0.0.1');
+
+        $this->from(route('provider.login'))->post(route('provider.login.submit'), [
+            'login' => 'shared@example.com',
+            'password' => 'Password123!',
+        ])->assertSessionHasErrors(['login' => 'This account is registered as a customer account. Please use customer sign in instead.']);
+        $this->assertGuest('provider');
+
+        $this->post(route('provider.register.submit'), [
+            'first_name' => 'New',
+            'last_name' => 'Provider',
+            'email' => 'shared@example.com',
+            'phone' => '+260955200009',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ])->assertSessionHasErrors('email');
+        $this->assertSame(0, Driver::where('email', 'shared@example.com')->count());
+    }
+
+    public function test_customer_phone_cannot_use_provider_otp_or_registration(): void
+    {
+        $merchantId = $this->makeMerchant();
+        $this->makeCustomer(['merchant_id' => $merchantId, 'email' => 'cust.phone@example.com', 'UserPhone' => '+260977100002']);
+        RateLimiter::clear('provider-login-account:+260977100002');
+        RateLimiter::clear('provider-login-ip:+260977100002|127.0.0.1');
+
+        $this->from(route('provider.login.otp'))->post(route('provider.login.otp.send'), [
+            'phone' => '0977100002',
+        ])->assertSessionHasErrors('phone');
+
+        $this->post(route('provider.register.submit'), [
+            'first_name' => 'New',
+            'last_name' => 'Provider',
+            'email' => 'distinct.provider@example.com',
+            'phone' => '0977100002',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ])->assertSessionHasErrors('phone');
+        $this->assertSame(0, Driver::where('email', 'distinct.provider@example.com')->count());
+    }
+
+    public function test_provider_can_login_with_local_zambian_phone_format(): void
+    {
+        $driver = $this->makeDriver(['email' => 'local@example.com', 'phoneNumber' => '+260955200001']);
+        RateLimiter::clear('provider-login-account:0955200001');
+        RateLimiter::clear('provider-login-ip:0955200001|127.0.0.1');
+
+        $this->post(route('provider.login.submit'), [
+            'login' => '0955200001',
+            'password' => 'Password123!',
+        ])->assertRedirect(route('provider.dashboard'));
+        $this->assertAuthenticatedAs($driver, 'provider');
     }
 
     public function test_provider_can_login_with_phone_number_without_plus_prefix(): void
