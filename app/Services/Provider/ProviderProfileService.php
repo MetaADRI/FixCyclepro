@@ -3,6 +3,7 @@
 namespace App\Services\Provider;
 
 use App\Models\Driver;
+use App\Models\ProviderServiceOffering;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -37,10 +38,22 @@ class ProviderProfileService
         $reliability = $this->reliability($cred, $driver);
         $services = $this->services($driver->id);
 
+        $name = trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? ''));
+        $avatars = app(ProviderAvatarService::class);
         return [
             'id' => $driver->id,
-            'name' => trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? '')),
+            'name' => $name,
             'photo' => $driver->profile_image ? get_image($driver->profile_image,'driver',$driver->merchant_id) : null,
+            'avatar' => $avatars->avatarDataUri((int) $driver->id, $name),
+            'marker_color' => $avatars->colorFor((int) $driver->id),
+            'work_types' => $this->workTypes($driver),
+            'rate_type' => Schema::hasColumn('drivers','provider_rate_type') ? ($driver->provider_rate_type ?: null) : null,
+            'rate_amount' => Schema::hasColumn('drivers','provider_rate_amount') ? ($driver->provider_rate_amount !== '' ? $driver->provider_rate_amount : null) : null,
+            'rate_display' => ProviderServiceOffering::formatRate(
+                Schema::hasColumn('drivers','provider_rate_amount') ? $driver->provider_rate_amount : null,
+                Schema::hasColumn('drivers','provider_rate_type') ? $driver->provider_rate_type : null,
+                'ZMW'
+            ),
             'headline' => $driver->provider_headline ?? null,
             'bio' => $driver->provider_bio ?? null,
             'years_experience' => $driver->years_experience !== null && $driver->years_experience !== '' ? (int) $driver->years_experience : null,
@@ -212,6 +225,18 @@ class ProviderProfileService
             return array_values(array_filter(array_map('trim', explode(',', $raw))));
         }
         if (is_array($raw)) return array_values(array_filter($raw));
+        return [];
+    }
+
+    private function workTypes(Driver $driver): array
+    {
+        if (!Schema::hasColumn('drivers', 'provider_work_types')) return [];
+        $raw = $driver->provider_work_types;
+        if (is_array($raw)) return array_values(array_filter($raw));
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            return is_array($decoded) ? array_values(array_filter($decoded)) : array_values(array_filter(array_map('trim', explode(',', $raw))));
+        }
         return [];
     }
 }

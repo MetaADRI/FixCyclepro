@@ -249,4 +249,62 @@
 })();
 </script>
 @endif
+
+@if($step === 'basic_profile')
+<script>
+(function(){
+  const rateData = @json(collect(\App\Models\ProviderServiceOffering::rateTypes())->mapWithKeys(fn($label,$key) => [$key => \App\Models\ProviderServiceOffering::rateGuidance($key)])->all());
+  const presets = {per_hour:[5,10,15,20,25,30],per_job:[100,150,200,250,300,500],per_day:[150,200,250,300,400,500],per_week:[600,800,1000,1200,1500,2000],per_month:[2500,3000,4000,5000,6000,8000],per_quarter:[7500,10000,12000,15000,20000,25000],per_year:[30000,40000,48000,60000,80000,100000]};
+  const typeEl = document.getElementById('provider_rate_type');
+  const amountEl = document.getElementById('provider_rate_amount');
+  const presetsEl = document.getElementById('rate-presets');
+  const tipEl = document.getElementById('rate-tip');
+  if(!typeEl || !amountEl || !tipEl) return;
+
+  function render(){
+    const type = typeEl.value;
+    const g = rateData[type] || null;
+    presetsEl.innerHTML = '';
+    (presets[type] || []).forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100';
+      b.textContent = 'ZMW ' + v;
+      b.addEventListener('click', function(){ amountEl.value = v; amountEl.dispatchEvent(new Event('input')); });
+      presetsEl.appendChild(b);
+    });
+    const val = amountEl.value === '' ? null : parseFloat(amountEl.value);
+    if(!g){
+      tipEl.className = 'mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700';
+      tipEl.textContent = 'Choose a rate type and amount so customers can find and compare your services.';
+      tipEl.style.transform = '';
+      return;
+    }
+    let html = '<div class="font-medium">Visibility tip</div><div class="mt-1">' + g.tip + '</div>';
+    let tone = 'border-blue-200 bg-blue-50 text-blue-900';
+    if(val !== null && !isNaN(val)){
+      if(val < g.too_low){
+        html += '<div class="mt-2 font-medium">Suggestion: try ZMW ' + g.recommended + ' or a little more</div><div class="mt-1 text-xs">Rates below ZMW ' + g.too_low + ' can look unusually low and may reduce trust or lead to rushed jobs. You can still choose any amount you want.</div>';
+        tone = 'border-amber-300 bg-amber-50 text-amber-900';
+      } else if(val > g.too_high){
+        html += '<div class="mt-2 font-medium">Suggestion: around ZMW ' + g.recommended + ' gets more requests</div><div class="mt-1 text-xs">Customers often compare several providers. A rate near ZMW ' + g.recommended + ' can bring more steady work; you can always quote a higher price for complex jobs.</div>';
+        tone = 'border-amber-300 bg-amber-50 text-amber-900';
+      } else {
+        html += '<div class="mt-2 font-medium text-green-700">Good starting range</div>';
+        tone = 'border-green-200 bg-green-50 text-green-900';
+      }
+    }
+    tipEl.className = 'mt-4 rounded-lg border px-3 py-3 text-sm transition-all duration-300 ' + tone;
+    tipEl.innerHTML = html;
+    if(val !== null && !isNaN(val) && (val < g.too_low || val > g.too_high)){
+      tipEl.style.transform = 'translateY(-2px)';
+      setTimeout(() => { tipEl.style.transform = ''; }, 350);
+    }
+  }
+  typeEl.addEventListener('change', render);
+  amountEl.addEventListener('input', render);
+  render();
+})();
+</script>
+@endif
 @endsection

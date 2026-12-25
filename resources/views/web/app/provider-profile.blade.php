@@ -5,11 +5,7 @@
         <div class="mt-4 grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
             <div class="card p-5 sm:p-6">
                 <div class="flex items-start gap-4">
-                    @if(!empty($profile['photo']))
-                        <img src="{{ $profile['photo'] }}" alt="{{ $profile['name'] }}" class="h-20 w-20 rounded-3xl object-cover bg-slate-100">
-                    @else
-                        <div class="flex h-20 w-20 items-center justify-center rounded-3xl bg-brand-50 text-2xl font-extrabold text-brand-700">{{ strtoupper(substr($profile['name'] ?: 'P',0,1)) }}</div>
-                    @endif
+                    <img src="{{ $profile['photo'] ?: ($profile['avatar'] ?? '') }}" alt="{{ $profile['name'] }}" class="h-20 w-20 rounded-3xl object-cover bg-slate-100">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{{ $profile['name'] ?: 'Provider' }}</h1>
@@ -21,6 +17,17 @@
                             @endif
                         </div>
                         <p class="mt-1 text-sm text-slate-500">{{ $profile['headline'] ?: 'Local service provider' }}</p>
+                        @if(!empty($profile['rate_display']))
+                            <p class="mt-1 text-sm font-semibold text-brand-700">{{ $profile['rate_display'] }}</p>
+                        @endif
+                        @if(!empty($profile['work_types']))
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @php $wtLabels = \App\Models\ProviderServiceOffering::workTypes(); @endphp
+                                @foreach($profile['work_types'] as $wt)
+                                    <span class="chip !min-h-0 px-2 py-1 text-[11px] !bg-slate-100 !text-slate-700">{{ $wtLabels[$wt] ?? $wt }}</span>
+                                @endforeach
+                            </div>
+                        @endif
                         <div class="mt-3 flex flex-wrap gap-2 text-xs">
                             <span class="chip !min-h-0 px-2 py-1 text-[11px]">? {{ number_format((float)($profile['rating'] ?? 0), 1) }} ({{ $profile['review_count'] ?? 0 }} reviews)</span>
                             <span class="chip !min-h-0 px-2 py-1 text-[11px]">{{ $profile['jobs_completed'] ?? 0 }} jobs completed</span>

@@ -99,7 +99,13 @@ class OnboardingController extends Controller
                 'provider_business_name' => ['nullable','string','max:191'],
                 'provider_credentials_notes' => ['nullable','string','max:1000'],
                 'provider_credentials_file' => ['nullable','file','max:10240'],
+                'provider_work_types' => ['nullable','array'],
+                'provider_work_types.*' => ['string','in:piecework,part_time,full_time,freelance,contract'],
+                'provider_rate_type' => ['nullable','string','in:per_hour,per_job,per_day,per_week,per_month,per_quarter,per_year'],
+                'provider_rate_amount' => ['nullable','numeric','min:0','max:99999999'],
             ]);
+            $data['provider_work_types'] = array_values(array_unique(array_filter((array) ($data['provider_work_types'] ?? []))));
+            return $data;
         }
         if ($step === 'services') {
             $data = $request->validate([
@@ -108,13 +114,13 @@ class OnboardingController extends Controller
                 'service_type_ids' => ['nullable','array'],
                 'service_type_ids.*' => ['integer'],
                 'service_rates' => ['nullable','array'],
-                'service_rates.*.pricing_unit' => ['nullable','string','max:20'],
+                'service_rates.*.pricing_unit' => ['nullable','string','in:per_job,per_hour,per_day,per_km,per_week,per_month,per_quarter,per_year'],
                 'service_rates.*.price_from' => ['nullable','numeric','min:0'],
                 'service_rates.*.price_to' => ['nullable','numeric','min:0'],
                 'service_rates.*.description' => ['nullable','string','max:500'],
                 'custom_service_name' => ['nullable','string','max:191'],
                 'custom_service_description' => ['nullable','string','max:2000'],
-                'custom_pricing_unit' => ['nullable','string','max:20'],
+                'custom_pricing_unit' => ['nullable','string','in:per_job,per_hour,per_day,per_km,per_week,per_month,per_quarter,per_year'],
                 'custom_price_from' => ['nullable','numeric','min:0'],
                 'custom_price_to' => ['nullable','numeric','min:0'],
             ]);

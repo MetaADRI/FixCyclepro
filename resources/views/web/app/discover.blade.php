@@ -57,6 +57,30 @@
                             </select>
                         </div>
                         <div>
+                            <label class="input-label" for="disc-rate-type">Rate type</label>
+                            <select id="disc-rate-type" class="input">
+                                <option value="any">Any rate type</option>
+                                <option value="per_hour">Per hour</option>
+                                <option value="per_job">Per completed job</option>
+                                <option value="per_day">Per day</option>
+                                <option value="per_week">Per week</option>
+                                <option value="per_month">Per month</option>
+                                <option value="per_quarter">Per quarter</option>
+                                <option value="per_year">Per year</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="input-label" for="disc-work-type">Work type</label>
+                            <select id="disc-work-type" class="input">
+                                <option value="any">Any work type</option>
+                                <option value="piecework">Once-off / piecework</option>
+                                <option value="part_time">Part-time</option>
+                                <option value="full_time">Full-time</option>
+                                <option value="freelance">Freelance</option>
+                                <option value="contract">Contract</option>
+                            </select>
+                        </div>
+                        <div>
                             <label class="input-label" for="disc-max-price">Max price (ZMW)</label>
                             <input id="disc-max-price" type="number" min="0" step="1" class="input" placeholder="Any">
                         </div>
@@ -86,6 +110,7 @@
                         <button id="disc-view-swipe" type="button" class="btn-ghost !min-h-0 px-3 py-2 text-xs">Swipe</button>
                     </div>
                     <p id="disc-status" class="text-xs text-slate-500">Choose an area or use your location to see providers.</p>
+                    <p class="text-[11px] text-slate-400">Price guide: many providers start around ZMW 20-30 / hour for standard work. Filter by rate type (per hour, per completed job, etc.) to compare fairly.</p>
                 </div>
             </div>
 
@@ -190,8 +215,18 @@
             state.providerMarkers.forEach(m=>map.removeLayer(m)); state.providerMarkers=[];
         }
 
+        const rateLabels = {per_hour:'hour',per_job:'completed job',per_day:'day',per_week:'week',per_month:'month',per_quarter:'quarter',per_year:'year'};
+        const workLabels = {piecework:'Once-off / piecework',part_time:'Part-time',full_time:'Full-time',freelance:'Freelance',contract:'Contract'};
         function providerPrice(p){
-            return p.price_from!=null ? (money(p.price_from) + (p.price_to?(' - '+money(p.price_to)):'') + (p.pricing_unit?(' / '+esc(p.pricing_unit)):'') ) : 'Price on request';
+            if(p.rate_display) return esc(p.rate_display);
+            return p.price_from!=null ? (money(p.price_from) + (p.price_to?(' - '+money(p.price_to)):'') + (p.pricing_unit?(' / '+esc(rateLabels[p.pricing_unit]||p.pricing_unit)):'') ) : 'Price on request';
+        }
+        function avatarHtml(p, cls){
+            const img = p.photo || p.avatar;
+            return img ? `<img src="${esc(img)}" alt="" class="${cls} object-cover bg-slate-100">` : `<div class="${cls} flex items-center justify-center bg-brand-50 text-sm font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>`;
+        }
+        function workTypeChips(p){
+            return (p.work_types||[]).slice(0,3).map(w=>`<span class="chip !min-h-0 px-2 py-1 text-[10px] !bg-slate-100 !text-slate-700">${esc(workLabels[w]||w)}</span>`).join('');
         }
         function badgeHtml(p){
             if(!p.badge && !p.verified) return '';
@@ -261,7 +296,7 @@
                 const photo = p.photo ? `<img src="${esc(p.photo)}" alt="" class="h-16 w-16 rounded-2xl object-cover bg-slate-100">` : `<div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-xl font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>`;
                 card.innerHTML = `
                     <div class="flex items-start gap-4">
-                        ${photo}
+                        ${avatarHtml(p,'h-16 w-16 rounded-2xl')}
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div>
@@ -280,6 +315,7 @@
                     </div>
                     <div class="mt-5 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
                         <p class="text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
+                        <div class="mt-2 flex flex-wrap gap-1.5">${workTypeChips(p)}</div>
                         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">${esc(p.bio || 'Trusted local provider. Request service to share job details and contact after engagement.')}</p>
                         <p class="mt-2 text-xs text-slate-500">${p.verified?'Verified provider ? ':''}${p.member_since?('Member since '+esc(p.member_since)+' ? '):''}${p.is_active_now?'Active now':'Offline'}</p>
                         <p class="mt-1 text-xs text-slate-500">Approximate location shown for privacy.</p>
@@ -310,6 +346,7 @@
                     <span class="chip !min-h-0 px-2 py-1 text-[11px] ${p.is_active_now?'':'!bg-slate-100 !text-slate-600'}">${p.is_active_now?'Active now':'Offline'}</span>
                 </div>
                 <p><span class="font-semibold">Price:</span> ${providerPrice(p)}</p>
+                <div class="flex flex-wrap gap-1.5">${workTypeChips(p)}</div>
                 <p><span class="font-semibold">About:</span> ${esc(p.bio || 'Trusted local provider.')}</p>
                 <p><span class="font-semibold">Service area:</span> ${esc(state.lastLabel||'Selected area')} (approximate location shown for privacy)</p>
                 <p class="text-xs text-slate-500">Contact details are shared after engagement (Part G).</p>`;
@@ -354,18 +391,25 @@
             renderSwipe();
             if(!items.length){ empty.classList.remove('hidden'); return; }
             empty.classList.add('hidden');
+            const lowest = items.filter(p=>p.price_from!=null).sort((a,b)=>a.price_from-b.price_from)[0];
+            if(lowest){
+                const label = lowest.rate_display || (money(lowest.price_from)+' / '+esc(rateLabels[lowest.pricing_unit]||lowest.pricing_unit||'job'));
+                $('disc-count').textContent = items.length + (items.length===1?' provider':' providers') + ' · Lowest shown: ' + label;
+            }
             items.forEach(p=>{
-                const color = p.is_active_now ? '#287D1B' : '#64748b';
+                const color = p.marker_color || (p.is_active_now ? '#287D1B' : '#64748b');
                 if(p.lat && p.lng){
-                    const m = window.L.circleMarker([p.lat,p.lng],{radius:7,color:color,weight:2,fillColor:p.is_active_now?'#8ED27A':'#cbd5e1',fillOpacity:0.9})
-                        .addTo(map).bindPopup(`<strong>${esc(p.name||'Provider')}</strong><br>${esc(p.headline||'Service provider')}<br>${p.distance_km!=null?esc(p.distance_km)+' km':''}`);
+                    const initials = (p.name||'P').split(/\s+/).map(s=>s[0]||'').join('').slice(0,2).toUpperCase() || 'P';
+                    const icon = window.L.divIcon({className:'fc-provider-pin',html:`<div style="width:30px;height:30px;border-radius:50%;background:${esc(color)};border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,.3);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">${esc(initials)}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+                    const m = window.L.marker([p.lat,p.lng],{icon:icon})
+                        .addTo(map).bindPopup(`<strong>${esc(p.name||'Provider')}</strong><br>${esc(p.rate_display||p.headline||'Service provider')}<br>${p.distance_km!=null?esc(p.distance_km)+' km':''}`);
                     state.providerMarkers.push(m);
                 }
                 const card=document.createElement('div');
                 card.className='rounded-2xl border border-slate-200 p-4 dark:border-slate-700';
                 card.innerHTML = `
                     <div class="flex items-start gap-3">
-                        ${p.photo ? `<img src="${esc(p.photo)}" alt="" class="h-11 w-11 rounded-full object-cover bg-slate-100">` : `<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">${esc((p.name||'P').slice(0,1))}</div>`}
+                        ${avatarHtml(p,'h-11 w-11 shrink-0 rounded-full')}
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div>
@@ -384,6 +428,7 @@
                                 ${p.reliability!=null?`<span>${Math.round(p.reliability)}% reliable</span>`:''}
                             </div>
                             <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">${providerPrice(p)}</p>
+                            <div class="mt-1.5 flex flex-wrap gap-1.5">${workTypeChips(p)}</div>
                             <p class="mt-1 text-xs text-slate-500">${p.location_blurred?'Approximate location shown for privacy.':'Approximate service location.'}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <a class="btn-primary !min-h-0 px-3 py-2 text-xs" href="/app/engagements/new?provider_id=${encodeURIComponent(p.id)}&segment_id=${encodeURIComponent($('disc-segment').value||'')}&service_type_id=${encodeURIComponent($('disc-type').value||'')}&lat=${encodeURIComponent(state.lat||'')}&lng=${encodeURIComponent(state.lng||'')}&address=${encodeURIComponent(state.lastLabel||'')}">Request service</a>
@@ -405,6 +450,7 @@
                 lat:state.lat,lng:state.lng,radius_km:state.radius,
                 service_type_id:$('disc-type').value,segment_id:$('disc-segment').value,
                 min_rating:$('disc-min-rating').value,max_price:$('disc-max-price').value,
+                rate_type:$('disc-rate-type').value,work_type:$('disc-work-type').value,
                 sort:$('disc-sort').value,include_offline:$('disc-offline').checked?'1':'0'
             });
             try{
@@ -456,7 +502,7 @@
             else { loadNeighbourhoods(); }
         });
         $('disc-neighbourhood').addEventListener('change',(e)=>{ const opt=e.target.selectedOptions[0]; if(opt && opt.dataset.lat){ state.lastLabel=opt.textContent; setPoint(opt.dataset.lat,opt.dataset.lng,opt.textContent,14);} });
-        ['disc-segment','disc-type','disc-max-price','disc-min-rating','disc-sort','disc-offline'].forEach(id=>$(id).addEventListener('change', fetchProviders));
+        ['disc-segment','disc-type','disc-max-price','disc-min-rating','disc-rate-type','disc-work-type','disc-sort','disc-offline'].forEach(id=>$(id).addEventListener('change', fetchProviders));
         $('disc-segment').addEventListener('change', ()=>{
             const seg=$('disc-segment').value; const type=$('disc-type');
             Array.from(type.options).forEach((o,i)=>{ if(i===0) return; const ok=!seg || String(o.dataset.segment)===String(seg); o.hidden=!ok; if(!ok && o.selected) type.value=''; });
