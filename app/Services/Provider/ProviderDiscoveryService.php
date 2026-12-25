@@ -10,7 +10,8 @@ class ProviderDiscoveryService
 {
     public function __construct(
         private ProviderPresenceService $presence,
-        private ServiceAreaService $areas
+        private ServiceAreaService $areas,
+        private ProviderAvatarService $avatars
     ) {}
 
     public function findActiveProviders(array $filters): array
@@ -22,6 +23,8 @@ class ProviderDiscoveryService
         $segmentId = isset($filters['segment_id']) && $filters['segment_id'] !== '' ? (int) $filters['segment_id'] : null;
         $minRating = isset($filters['min_rating']) && $filters['min_rating'] !== '' ? (float) $filters['min_rating'] : null;
         $maxPrice = isset($filters['max_price']) && $filters['max_price'] !== '' ? (float) $filters['max_price'] : null;
+        $rateType = isset($filters['rate_type']) && $filters['rate_type'] !== '' && $filters['rate_type'] !== 'any' ? (string) $filters['rate_type'] : null;
+        $workType = isset($filters['work_type']) && $filters['work_type'] !== '' && $filters['work_type'] !== 'any' ? (string) $filters['work_type'] : null;
         $sort = $filters['sort'] ?? 'distance';
         $includeOffline = !empty($filters['include_offline']);
 
@@ -50,6 +53,27 @@ class ProviderDiscoveryService
         }
         if ($serviceTypeId && Schema::hasTable('driver_service_type')) {
             $query->whereIn('id', function($q) use ($serviceTypeId){ $q->select('driver_id')->from('driver_service_type')->where('service_type_id', $serviceTypeId); });
+        }
+        if ($rateType && (Schema::hasColumn('drivers', 'provider_rate_type') || Schema::hasTable('provider_service_offerings'))) {
+            $query->where(function ($q) use ($rateType) {
+                if (Schema::hasColumn('drivers', 'provider_rate_type')) {
+                    $q->where('provider_rate_type', $rateType);
+                }
+                if (Schema::hasTable('provider_service_offerings')) {
+                    $q->orWhereIn('id', function ($sub) use ($rateType) {
+                        $unitColumn = Schema::hasColumn('provider_service_offerings', 'pricing_unit') ? 'pricing_unit' : 'pricing_mode';
+                        $sub->select('driver_id')->from('provider_service_offerings')
+                            ->where('is_active', true)
+                            ->where($unitColumn, $rateType);
+                    });
+                }
+            });
+        }
+        if ($workType && Schema::hasColumn('drivers', 'provider_work_types')) {
+            $query->where(function ($q) use ($workType) {
+                $q->where('provider_work_types', 'like', '%"' . $workType . '"%')
+                    ->orWhere('provider_work_types', 'like', '%' . $workType . '%');
+            });
         }
 
         // Bounding box prefilter on base coords (live coords refined in PHP for small active set).
@@ -100,6 +124,10 @@ class ProviderDiscoveryService
             $rating = (float) ($driver->rating ?? 0);
             if ($minRating !== null && $rating < $minRating) continue;
             if ($maxPrice !== null && $price['from'] !== null && $price['from'] > $maxPrice) continue;
+            if ($rateType && $price['unit'] && $price['unit'] !== $rateType) {
+                $fallback = $this->driverLevelRate($driver);
+                if (!$fallback || $fallback['type'] !== $rateType) continue;
+            }
 
             $public = $this->presence->publicLocation($driver);
             $reviewCount = (int) ($driver->total_rating ?? 0);
@@ -110,10 +138,18 @@ class ProviderDiscoveryService
                 ? (float) $driver->provider_reliability_score
                 : ($scoreMeta['percent'] !== null ? (float) $scoreMeta['percent'] : null);
             $visibilityReduced = (int) ($scoreMeta['level'] ?? 0) >= 2;
+            $name = trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? ''));
+            $photo = $driver->profile_image ? get_image($driver->profile_image,'driver',$driver->merchant_id) : null;
+            $workTypes = $this->driverWorkTypes($driver);
             $results[] = [
                 'id' => $driver->id,
-                'name' => trim(($driver->first_name ?? '') . ' ' . ($driver->last_name ?? '')),
-                'photo' => $driver->profile_image ? get_image($driver->profile_image,'driver',$driver->merchant_id) : null,
+                'name' => $name,
+                'photo' => $photo,
+                'avatar' => $this->avatars->avatarDataUri((int) $driver->id, $name),
+                'marker_color' => $this->avatars->colorFor((int) $driver->id),
+                'work_types' => $workTypes,
+                'rate_type' => $price['unit'],
+                'rate_display' => \App\Models\ProviderServiceOffering::formatRate($price['from'], $price['unit'], 'ZMW'),
                 'rating' => $rating,
                 'review_count' => $reviewCount,
                 'jobs_completed' => $jobs,
@@ -165,16 +201,53 @@ class ProviderDiscoveryService
 
     private function priceForDriver(Driver $driver, ?int $segmentId, ?int $serviceTypeId): array
     {
-        if (!Schema::hasTable('provider_service_offerings')) return ['from'=>null,'to'=>null,'unit'=>null,'headline'=>null];
-        $q = \DB::table('provider_service_offerings')->where('driver_id', $driver->id)->where('is_active', true);
-        if ($serviceTypeId) $q->where('service_type_id', $serviceTypeId);
-        elseif ($segmentId) $q->where('segment_id', $segmentId);
-        $row = $q->orderByRaw('COALESCE(price_from, price_amount) asc nulls last')->first();
-        if (!$row) return ['from'=>null,'to'=>null,'unit'=>null,'headline'=>null];
-        $from = $row->price_from ?? $row->price_amount ?? null;
-        $to = $row->price_to ?? null;
-        $unit = $row->pricing_unit ?? $row->pricing_mode ?? null;
-        $headline = $row->custom_service_name ?? null;
-        return ['from'=>$from !== null ? (float)$from : null,'to'=>$to !== null ? (float)$to : null,'unit'=>$unit,'headline'=>$headline];
+        $empty = ['from'=>null,'to'=>null,'unit'=>null,'headline'=>null];
+        if (Schema::hasTable('provider_service_offerings')) {
+            $q = \DB::table('provider_service_offerings')->where('driver_id', $driver->id)->where('is_active', true);
+            if ($serviceTypeId) $q->where('service_type_id', $serviceTypeId);
+            elseif ($segmentId) $q->where('segment_id', $segmentId);
+            $fromColumn = Schema::hasColumn('provider_service_offerings', 'price_from') ? 'COALESCE(price_from, price_amount)' : 'price_amount';
+            $row = $q->orderByRaw($fromColumn . ' asc')->first();
+            if ($row) {
+                $from = Schema::hasColumn('provider_service_offerings', 'price_from') ? ($row->price_from ?? $row->price_amount ?? null) : ($row->price_amount ?? null);
+                $to = $row->price_to ?? null;
+                $unit = (Schema::hasColumn('provider_service_offerings', 'pricing_unit') ? ($row->pricing_unit ?? null) : null)
+                    ?: ($row->pricing_mode ?? null);
+                if ($from === null || $unit === null) {
+                    $fallback = $this->driverLevelRate($driver);
+                    if ($from === null && $fallback) { $from = $fallback['amount']; $unit = $fallback['type']; }
+                    elseif ($unit === null && $fallback) { $unit = $fallback['type']; }
+                }
+                return ['from'=>$from !== null ? (float)$from : null,'to'=>$to !== null ? (float)$to : null,'unit'=>$unit,'headline'=>$row->custom_service_name ?? null];
+            }
+        }
+        $fallback = $this->driverLevelRate($driver);
+        if ($fallback) {
+            return ['from'=>(float) $fallback['amount'],'to'=>null,'unit'=>$fallback['type'],'headline'=>null];
+        }
+        return $empty;
+    }
+
+    private function driverLevelRate(Driver $driver): ?array
+    {
+        if (!Schema::hasColumn('drivers', 'provider_rate_type') || !Schema::hasColumn('drivers', 'provider_rate_amount')) {
+            return null;
+        }
+        $type = $driver->provider_rate_type;
+        $amount = $driver->provider_rate_amount;
+        if (!$type || $amount === null || $amount === '') return null;
+        return ['type' => (string) $type, 'amount' => (float) $amount];
+    }
+
+    private function driverWorkTypes(Driver $driver): array
+    {
+        if (!Schema::hasColumn('drivers', 'provider_work_types')) return [];
+        $raw = $driver->provider_work_types;
+        if (is_array($raw)) return array_values(array_filter($raw));
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            return is_array($decoded) ? array_values(array_filter($decoded)) : array_values(array_filter(array_map('trim', explode(',', $raw))));
+        }
+        return [];
     }
 }

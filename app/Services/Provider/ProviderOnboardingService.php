@@ -31,6 +31,11 @@ class ProviderOnboardingService
 
     public function defaultPayload(Driver $driver): array
     {
+        $workTypes = $driver->provider_work_types ?? [];
+        if (is_string($workTypes)) {
+            $decoded = json_decode($workTypes, true);
+            $workTypes = is_array($decoded) ? $decoded : [];
+        }
         return [
             'basic_profile' => [
                 'first_name' => $driver->first_name,
@@ -47,6 +52,9 @@ class ProviderOnboardingService
                 'provider_business_name' => Schema::hasColumn('drivers', 'provider_business_name') ? $driver->provider_business_name : null,
                 'provider_credentials_notes' => Schema::hasColumn('drivers', 'provider_credentials_notes') ? $driver->provider_credentials_notes : null,
                 'provider_credentials_file' => Schema::hasColumn('drivers', 'provider_credentials_file') ? $driver->provider_credentials_file : null,
+                'provider_work_types' => array_values(array_filter((array) $workTypes)),
+                'provider_rate_type' => Schema::hasColumn('drivers', 'provider_rate_type') ? $driver->provider_rate_type : null,
+                'provider_rate_amount' => Schema::hasColumn('drivers', 'provider_rate_amount') ? $driver->provider_rate_amount : null,
             ],
             'services' => [
                 'segment_ids' => $driver->Segment()->pluck('segments.id')->map(fn ($id) => (int) $id)->all(),
@@ -218,6 +226,8 @@ class ProviderOnboardingService
         $weight(!empty($basic['years_experience']) && is_numeric($basic['years_experience']), 1);
         $weight(!empty($basic['provider_skills']), 1);
         $weight(!empty($basic['languages_known']), 1);
+        $weight(!empty(array_filter((array) data_get($basic, 'provider_work_types', []))), 1);
+        $weight(!empty($basic['provider_rate_type']) && isset($basic['provider_rate_amount']) && $basic['provider_rate_amount'] !== '', 1);
 
         $services = array_filter((array) data_get($payload, 'services.segment_ids', []));
         $weight(!empty($services), 2);
@@ -285,6 +295,10 @@ class ProviderOnboardingService
         if (array_key_exists('provider_type', $basic) && Schema::hasColumn('drivers', 'provider_type')) $driver->provider_type = $basic['provider_type'] ?: 'individual';
         if (array_key_exists('provider_business_name', $basic) && Schema::hasColumn('drivers', 'provider_business_name')) $driver->provider_business_name = $basic['provider_business_name'];
         if (array_key_exists('provider_credentials_notes', $basic) && Schema::hasColumn('drivers', 'provider_credentials_notes')) $driver->provider_credentials_notes = $basic['provider_credentials_notes'];
+        if (array_key_exists('provider_work_types', $basic) && Schema::hasColumn('drivers', 'provider_work_types')) $driver->provider_work_types = array_values(array_filter((array) $basic['provider_work_types']));
+        if (array_key_exists('provider_rate_type', $basic) && Schema::hasColumn('drivers', 'provider_rate_type')) $driver->provider_rate_type = $basic['provider_rate_type'] ?: null;
+        if (array_key_exists('provider_rate_amount', $basic) && Schema::hasColumn('drivers', 'provider_rate_amount')) $driver->provider_rate_amount = $basic['provider_rate_amount'] !== '' ? $basic['provider_rate_amount'] : null;
+        if (Schema::hasColumn('drivers', 'provider_rate_currency')) $driver->provider_rate_currency = 'ZMW';
         if (!empty($basic['provider_credentials_file']) && Schema::hasColumn('drivers', 'provider_credentials_file')) {
             $driver->provider_credentials_file = $basic['provider_credentials_file'];
             if (Schema::hasColumn('drivers', 'provider_credentials_status')) $driver->provider_credentials_status = 'pending_review';

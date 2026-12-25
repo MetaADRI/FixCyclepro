@@ -23,6 +23,10 @@ class Driver extends Authenticatable
     protected $hidden = ['pivot'];
 
     protected $guarded = [];
+
+    protected $casts = [
+        'provider_work_types' => 'array',
+    ];
     // socket true means get drivers lat long from node+mongodb
     public static $socket = true;
 

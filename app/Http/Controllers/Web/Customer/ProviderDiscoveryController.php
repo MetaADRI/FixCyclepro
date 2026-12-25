@@ -47,6 +47,8 @@ class ProviderDiscoveryController extends Controller
             'lat'=>'nullable|numeric','lng'=>'nullable|numeric','radius_km'=>'nullable|numeric|min:1|max:50',
             'service_type_id'=>'nullable|integer','segment_id'=>'nullable|integer','min_rating'=>'nullable|numeric|min:0|max:5',
             'max_price'=>'nullable|numeric|min:0','sort'=>'nullable|in:distance,rating,price','include_offline'=>'nullable',
+            'rate_type'=>'nullable|string|in:any,per_hour,per_job,per_day,per_week,per_month,per_quarter,per_year',
+            'work_type'=>'nullable|string|in:any,piecework,part_time,full_time,freelance,contract',
         ]);
         $data['include_offline'] = $request->boolean('include_offline');
         $result = $discovery->findActiveProviders($data);
